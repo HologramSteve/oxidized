@@ -8,7 +8,7 @@ Everything stays local. There are no accounts, sync services, or telemetry.
 
 ### Unreleased
 
-- **Rebuilt in Rust** — The desktop app now runs on Tauri 2 with a Rust backend instead of Electron. Downloads are about a tenth of the size, it starts faster, and it uses the system webview. Notes and settings files stay where they are and in the same format.
+- **Rebuilt in Rust** — The desktop app now runs on Tauri 2 with a Rust backend instead of Electron. Installers are a few MB instead of ~100 MB (the Linux AppImage is larger because it bundles WebKitGTK), it starts faster, and it uses the system webview. Notes and settings files stay where they are and in the same format.
 - **Native double-tap capture** — On Windows, the double-tap hook is now built into the app rather than a hidden PowerShell helper.
 - **Undo right in the toast** — Deleting or archiving notes shows an **Undo** button in the toast.
 - **Keyboard cheat sheet** — Press `?` (or ⋯ → Keyboard shortcuts) for every panel shortcut at a glance.
