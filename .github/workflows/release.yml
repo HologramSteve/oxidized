@@ -140,7 +140,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          # macos-14 runners are retired; the app still targets macOS 14+
+          - os: macos-latest
             platform: macOS 14+
           - os: windows-latest
             platform: Windows 11+
