@@ -200,7 +200,17 @@ impl StateFile {
         match read_state_file(&self.file) {
             ReadResult::Missing => {
                 inner.verified = true;
-                None
+                // a vanished notes file (deleted, or lost to a crash mid-rename
+                // on some filesystems) with a good launch backup: use the backup
+                // rather than starting over and overwriting it next launch
+                match read_state_file(&self.backup_file()) {
+                    ReadResult::Ok(text) => {
+                        eprintln!("[oxide] notes file missing; restored from {}", self.backup_file().display());
+                        inner.backed_up = true;
+                        Some(text)
+                    }
+                    _ => None,
+                }
             }
             ReadResult::Ok(text) => {
                 inner.verified = true;
@@ -455,6 +465,26 @@ mod tests {
         // a reload in the same session must not overwrite the backup
         assert_eq!(state.load().as_deref(), Some(GOOD2));
         assert_eq!(fs::read_to_string(state.backup_file()).unwrap(), GOOD);
+    }
+
+    #[test]
+    fn a_missing_notes_file_is_restored_from_the_launch_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("notes.json");
+        fs::write(dir.path().join("notes.json.bak"), GOOD).unwrap();
+        let state = StateFile::new(file.clone(), None);
+        assert_eq!(state.load().as_deref(), Some(GOOD));
+        // the backup is left alone and the next save recreates notes.json
+        assert!(state.save(GOOD2));
+        assert_eq!(fs::read_to_string(&file).unwrap(), GOOD2);
+        assert_eq!(fs::read_to_string(state.backup_file()).unwrap(), GOOD);
+    }
+
+    #[test]
+    fn a_fresh_install_has_no_notes_and_no_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = StateFile::new(dir.path().join("notes.json"), None);
+        assert_eq!(state.load(), None);
     }
 
     #[test]

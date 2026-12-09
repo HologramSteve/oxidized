@@ -56,6 +56,9 @@ function menuItemEl(item: MenuItem): HTMLElement {
     closeMenu();
     item.action?.();
   });
+  el.addEventListener("mouseenter", () => {
+    el.parentElement?.querySelector(".ctxmenu-item.active")?.classList.remove("active");
+  });
   return el;
 }
 
@@ -81,6 +84,34 @@ export function showMenu(x: number, y: number, items: MenuItem[]): void {
   menu.style.top = Math.max(EDGE_MARGIN, Math.min(y, maxTop)) + "px";
   openMenu = menu;
   menuShownAt = Date.now();
+}
+
+/**
+ * Keyboard control of the open menu: arrows move the highlight, Enter picks,
+ * Esc closes. Every other key is swallowed so it can't act on the list behind
+ * the menu (Delete with notes selected, Space, …). Returns true when the key
+ * was the menu's to handle, i.e. whenever a menu is open.
+ */
+export function handleMenuKey(e: KeyboardEvent): boolean {
+  const menu = openMenu;
+  if (!menu) return false;
+  const items = [...menu.querySelectorAll<HTMLElement>(".ctxmenu-item:not(.disabled)")];
+  const current = menu.querySelector<HTMLElement>(".ctxmenu-item.active");
+  const move = (step: number) => {
+    if (items.length === 0) return;
+    const at = current ? items.indexOf(current) : step > 0 ? -1 : 0;
+    const next = items[(at + step + items.length) % items.length]!;
+    current?.classList.remove("active");
+    next.classList.add("active");
+    next.scrollIntoView({ block: "nearest" });
+  };
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.key === "Escape") closeMenu();
+  else if (e.key === "ArrowDown") move(1);
+  else if (e.key === "ArrowUp") move(-1);
+  else if ((e.key === "Enter" || e.key === " ") && current) current.click();
+  return true;
 }
 
 /** Wire up the ways a menu gets dismissed. Call once at boot. */

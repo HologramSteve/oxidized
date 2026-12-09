@@ -17,7 +17,8 @@ import {
 } from "./actions";
 import { closeCheatSheet, isCheatSheetOpen, toggleCheatSheet } from "./cheatsheet";
 import { isComposing, isTextField } from "./dom";
-import { closeMenu, isMenuOpen } from "./menu";
+import { isConfirmOpen } from "./confirm";
+import { handleMenuKey } from "./menu";
 import { isDesktop, platform } from "./platform";
 import { flushState, store } from "./store";
 import { invalidate } from "./render";
@@ -37,6 +38,8 @@ function focusField(id: string): void {
 function onKeyDown(e: KeyboardEvent): void {
   // autofill and some IMEs dispatch keydown events without a key
   if (ui.pill || !e.key || isComposing(e)) return;
+  // an open menu owns the keyboard: nothing may act on the list behind it
+  if (handleMenuKey(e)) return;
 
   const inField = isTextField(e.target);
   const mod = e.ctrlKey || e.metaKey;
@@ -49,11 +52,7 @@ function onKeyDown(e: KeyboardEvent): void {
     return;
   }
 
-  // Esc dismisses an open menu or the cheat sheet before it does anything else
-  if (e.key === "Escape" && isMenuOpen()) {
-    closeMenu();
-    return;
-  }
+  // Esc dismisses the cheat sheet before it does anything else
   if (isCheatSheetOpen()) {
     if (e.key === "Escape" || e.key === "?") {
       e.preventDefault();
@@ -191,7 +190,7 @@ export function initKeyboard(): void {
   window.addEventListener(
     "keydown",
     (e) => {
-      if (!ui.pill && (e.ctrlKey || e.metaKey) && e.key === ",") {
+      if (!ui.pill && !isConfirmOpen() && (e.ctrlKey || e.metaKey) && e.key === ",") {
         e.preventDefault();
         e.stopPropagation();
         openSettings();

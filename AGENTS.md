@@ -19,7 +19,7 @@ bun run e2e:desktop         # WebDriver against target/debug/oxide via tauri-dri
 
 There is **no linter or formatter**. Linux builds need `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev` (see `.github/workflows/ci.yml`; the desktop e2e job also needs `webkit2gtk-driver xvfb xdotool xclip`, and `cargo install tauri-driver --locked`). CI also runs `bun run build` on macOS, Windows, and Linux.
 
-Unit tests cover pure logic only: TS in `src/shared`, `src/mainview/notes.ts`, `markdown.ts`, `accelerator.ts`, `version.ts`; Rust `#[cfg(test)]` modules in `storage.rs`, `settings.rs`, `motion.rs`, `panel.rs` (`fit_into`), `shortcuts.rs`, `doubletap.rs` (`TapDetector`). Keep new logic in modules like those so it stays testable. UI behavior goes in `e2e/app.e2e.ts`; anything that needs the real window/IPC/disk goes in `e2e/desktop/run.ts`.
+Unit tests cover pure logic only: TS in `src/shared`, `src/mainview/notes.ts`, `markdown.ts`, `accelerator.ts`, `version.ts`; Rust `#[cfg(test)]` modules in `storage.rs`, `settings.rs`, `motion.rs`, `panel.rs` (`fit_into`, `needs_rescue`), `shortcuts.rs`, `doubletap.rs` (`TapDetector`), `debounce.rs`. Keep new logic in modules like those so it stays testable. UI behavior goes in `e2e/app.e2e.ts`; anything that needs the real window/IPC/disk goes in `e2e/desktop/run.ts`.
 
 ## Architecture
 
@@ -33,16 +33,17 @@ Backend (`src-tauri/src/`, Rust):
 - `shortcuts.rs` — global shortcuts (tauri-plugin-global-shortcut) + accelerator normalization + double-tap lifecycle.
 - `doubletap.rs` — `TapDetector` and the Windows `WH_KEYBOARD_LL` hook (own thread, `SendInput` Ctrl+C, clipboard sequence check). Stub elsewhere (`SUPPORTED = cfg!(windows)`).
 - `commands.rs` — every `#[tauri::command]` the view invokes, with payload validation.
+- `debounce.rs` — trailing-edge `Debouncer` (one waiter thread); saves the window frame after Moved/Resized bursts.
 
 View (`src/mainview/`, runs in Tauri and in a plain browser):
 
 - `index.ts` — entry point only; holds `APP_VERSION` (see Gotchas) and calls `boot()` in `app.ts`.
-- `desktop.ts` — the Tauri bridge (`invoke`/`listen` → `OxideDesktopApi`), `null` outside Tauri. `platform.ts` — the desktop/browser seam (`isDesktop`); browser mode uses `localStorage` keys `oxide-state-v1` / `oxide-settings-v1`.
+- `desktop.ts` — the Tauri bridge (`invoke`/`listen` → `OxideDesktopApi`), `null` outside Tauri. Window-motion commands go through `orderedSender` so they reach the backend in order. `platform.ts` — the desktop/browser seam (`isDesktop`); browser mode uses `localStorage` keys `oxide-state-v1` / `oxide-settings-v1`.
 - `store.ts` — persisted state + settings, saving, undo. `ui.ts` — transient UI state (selection, view, drafts).
 - `notes.ts` — **pure** operations on the notes state. `actions.ts` — user commands: call `notes.ts`, `persist()`, `invalidate()`.
 - `render.ts` — microtask render scheduler: `invalidate("list" | "settings")`, `afterRender()`. Never call a view's render function directly.
 - `shell.ts` — the persistent `.panel`, view switching, pill face. `views/list.ts` — the note list (rebuilt from state each render, events delegated). `views/settings/` — one file per Settings tab (`general`, `shortcuts`, `data`, `about`); `views/controls.ts` — the shared row widgets.
-- `menus.ts` (note / section / app menus) on top of `menu.ts`; `keyboard.ts`, `cheatsheet.ts` (`?` overlay), `toast.ts` (optional action button, e.g. Undo), `selection.ts`, `pill.ts`, `grab.ts`, `resize.ts`, `theme.ts`, `markdown.ts`, `accelerator.ts`, `version.ts`.
+- `menus.ts` (note / section / app menus) on top of `menu.ts`; `keyboard.ts`, `cheatsheet.ts` (`?` overlay), `confirm.ts` (in-panel confirm dialog — never `window.confirm()`, which the macOS webview doesn't implement), `toast.ts` (optional action button, e.g. Undo), `selection.ts`, `pill.ts`, `grab.ts`, `resize.ts`, `theme.ts`, `markdown.ts`, `accelerator.ts`, `version.ts`.
 
 Shared (`src/shared/`, imported by the view and tests):
 

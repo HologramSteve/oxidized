@@ -5,6 +5,7 @@
 
 import { isReservedTitle, isTrash, parseAppState } from "../shared/state";
 import type { AppState, Note, Section } from "../shared/types";
+import { confirmAction } from "./confirm";
 import { allowMotion } from "./dom";
 import { closeMenu } from "./menu";
 import * as notes from "./notes";
@@ -313,6 +314,33 @@ export function commitEdit(session: EditSession): void {
   invalidate();
 }
 
+/**
+ * Write an open note edit or section rename into the state without ending
+ * it, so hiding or quitting the panel mid-edit doesn't lose the draft.
+ * Returns true when something changed (and was handed to persist()).
+ */
+export function saveOpenDrafts(): boolean {
+  let changed = false;
+  if (ui.editing) {
+    const entry = notes.findEntry(store.state, ui.editing.id);
+    const text = ui.editing.draft.trim();
+    if (entry && text && text !== entry.note.text) {
+      entry.note.text = text;
+      changed = true;
+    }
+  }
+  if (ui.renaming) {
+    const section = notes.findSection(store.state, ui.renaming.id);
+    const title = ui.renaming.draft.trim();
+    if (section && title && title !== section.title && !isReservedTitle(title)) {
+      section.title = title;
+      changed = true;
+    }
+  }
+  if (changed) persist();
+  return changed;
+}
+
 export function cancelEdit(session: EditSession): void {
   if (ui.editing !== session) return;
   ui.editing = null;
@@ -457,7 +485,14 @@ export async function importNotesFile(): Promise<void> {
       toast("That file isn't an Oxide backup");
       return;
     }
-    if (!confirm("Replace all notes with this backup? This cannot be undone.")) return;
+    const count = next.sections.reduce((n, section) => n + section.notes.length, 0);
+    const ok = await confirmAction({
+      title: "Replace all notes?",
+      message: `Everything in Oxide is replaced with this backup (${count} ${count === 1 ? "note" : "notes"}). This can't be undone — export first if you want a copy.`,
+      confirmLabel: "Replace",
+      danger: true,
+    });
+    if (!ok) return;
     store.state = next;
     clearUndo();
     clearSelection();

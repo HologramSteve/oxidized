@@ -338,6 +338,22 @@ body.web-mode #app {
   box-shadow: var(--shadow-card-hover);
 }
 
+/* Long lists: the browser skips layout and paint for cards that are off
+   screen (2,000 notes rebuild ~2× faster). A card's own ring/box-shadow isn't
+   clipped by this, but its overflowing time chip would be, so a card the user
+   is touching renders normally. */
+.card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
+}
+
+.card:hover,
+.card.selected,
+.card.focused,
+.card:has(.card-edit) {
+  content-visibility: visible;
+}
+
 .card.selected {
   border-color: var(--accent);
   background: var(--card-bg-selected); /* cool blue tint */
@@ -705,7 +721,8 @@ body.web-mode #app {
   white-space: nowrap;
 }
 
-.ctxmenu-item:hover {
+.ctxmenu-item:hover,
+.ctxmenu-item.active {
   background: var(--accent-soft);
 }
 
@@ -713,7 +730,8 @@ body.web-mode #app {
   color: var(--danger);
 }
 
-.ctxmenu-item.danger:hover {
+.ctxmenu-item.danger:hover,
+.ctxmenu-item.danger.active {
   background: var(--danger-soft);
 }
 
@@ -938,6 +956,56 @@ body.web-mode #app {
 .mini-btn.primary:hover {
   background: var(--accent);
   filter: brightness(1.08);
+}
+
+.mini-btn.danger-solid {
+  background: var(--danger);
+  color: #fff;
+}
+
+.mini-btn.danger-solid:hover {
+  background: var(--danger);
+  filter: brightness(1.08);
+}
+
+/* ------------------------------------------------- confirm dialog */
+
+.confirm-overlay {
+  z-index: 950;
+}
+
+.confirm-card {
+  max-width: 300px;
+  padding: 16px 16px 12px;
+  gap: 6px;
+}
+
+.confirm-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.confirm-message {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.confirm-actions .mini-btn {
+  padding: 6px 12px;
+}
+
+.confirm-actions .mini-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* ------------------------------------------------- desktop drag region */

@@ -24,6 +24,23 @@ function send(cmd: string, args?: Record<string, unknown>): void {
   invoke(cmd, args).catch((err: unknown) => console.error(`[oxide] ${cmd} failed`, err));
 }
 
+// Window-motion commands run one after another. Tauri runs async commands
+// concurrently, so a quick click's "drag end" could reach the backend before
+// its "drag start" and leave the window glued to the cursor; chaining each
+// invoke on the previous one's completion keeps them in order.
+export function orderedSender(
+  call: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>
+): (cmd: string, args?: Record<string, unknown>) => void {
+  let queue: Promise<unknown> = Promise.resolve();
+  return (cmd, args) => {
+    // a failed command is logged and never blocks the ones behind it
+    queue = queue
+      .then(() => call(cmd, args))
+      .catch((err: unknown) => console.error(`[oxide] ${cmd} failed`, err));
+  };
+}
+const sendInOrder = orderedSender((cmd, args) => invoke(cmd, args));
+
 function subscribe<T>(event: string, cb: (payload: T) => void): void {
   listen<T>(event, (e) => cb(e.payload)).catch((err: unknown) =>
     console.error(`[oxide] listen ${event} failed`, err)
@@ -46,12 +63,12 @@ function createDesktopApi(): OxideDesktopApi {
     flushDone: () => send(CMD.flushDone),
     openExternal: (url) => send(CMD.openExternal, { url }),
     openDataDir: () => send(CMD.openDataDir),
-    pillShrink: (width, height) => send(CMD.pillShrink, { width, height }),
-    pillRestore: () => send(CMD.pillRestore),
-    windowDragStart: () => send(CMD.windowDragStart),
-    windowDragEnd: () => send(CMD.windowDragEnd),
-    windowResizeStart: () => send(CMD.windowResizeStart),
-    windowResizeEnd: () => send(CMD.windowResizeEnd),
+    pillShrink: (width, height) => sendInOrder(CMD.pillShrink, { width, height }),
+    pillRestore: () => sendInOrder(CMD.pillRestore),
+    windowDragStart: () => sendInOrder(CMD.windowDragStart),
+    windowDragEnd: () => sendInOrder(CMD.windowDragEnd),
+    windowResizeStart: () => sendInOrder(CMD.windowResizeStart),
+    windowResizeEnd: () => sendInOrder(CMD.windowResizeEnd),
     debug: (text) => send(CMD.debugLog, { text }),
     onCapture: (cb) => subscribe<CapturePayload>(EVT.capture, cb),
     on: (event: DesktopEvent, cb) => subscribe<unknown>(EVT[event], () => cb()),

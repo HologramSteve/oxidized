@@ -7,6 +7,7 @@
 // The UI lives in src/mainview; the IPC contract is src/shared/ipc.ts.
 
 mod commands;
+mod debounce;
 mod doubletap;
 mod motion;
 mod panel;

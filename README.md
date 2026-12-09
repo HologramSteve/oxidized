@@ -6,7 +6,7 @@ Everything stays local. There are no accounts, sync services, or telemetry.
 
 ## Changelog
 
-### Unreleased
+### 1.3.0
 
 - **Rebuilt in Rust** — The desktop app now runs on Tauri 2 with a Rust backend instead of Electron. Installers are a few MB instead of ~100 MB (the Linux AppImage is larger because it bundles WebKitGTK), it starts faster, and it uses the system webview. Notes and settings files stay where they are and in the same format.
 - **Native double-tap capture** — On Windows, the double-tap hook is now built into the app rather than a hidden PowerShell helper.
@@ -17,7 +17,11 @@ Everything stays local. There are no accounts, sync services, or telemetry.
 - **Esc hides the panel** — Optional, in Settings → General.
 - **Tray actions** — The tray menu can open a new note, capture the clipboard, or open Settings directly.
 - **Check for updates** — Settings → About can check GitHub for a newer release (only when you click it).
-- **Smaller fixes** — `Ctrl+,` now opens Settings even while typing in the composer; no theme flash on launch; browser accelerators like reload and print no longer fire inside the desktop app.
+- **Menus work from the keyboard** — Arrow keys move through a right-click menu and Enter picks; keys no longer leak through an open menu to the notes behind it.
+- **Asks before it can't undo** — Emptying the Trash and importing a backup confirm first, in the panel.
+- **Big lists stay quick** — With thousands of notes, searching, moving the selection and redrawing the list are many times faster.
+- **Safer saving** — Saves never overlap, quitting waits for the last one, a note you're still editing is saved when the panel hides or quits, a missing notes file is restored from the launch backup, and an unreadable settings file is kept aside instead of overwritten.
+- **Fixes** — The window reopens where you left it; import works on macOS; Undo no longer reverts edits made after restoring a note by hand; double-click to edit works on Windows; typing with an input method (Chinese, Japanese, …) no longer adds half-finished notes; menus and toasts stay inside the panel; two open browser tabs no longer overwrite each other; `Ctrl+,` opens Settings even while typing; no theme flash on launch; browser accelerators like reload and print no longer fire inside the desktop app.
 - **Tests** — End-to-end tests for both the browser build (Playwright) and the real desktop app (WebDriver via tauri-driver), plus Rust unit tests for storage, settings, motion, and capture.
 
 ### 1.2.0

@@ -3,6 +3,7 @@
 
 import type { Note } from "../../../shared/types";
 import { deleteNotes, exportNotesFile, importNotesFile, restoreNotes } from "../../actions";
+import { confirmAction } from "../../confirm";
 import { h } from "../../dom";
 import { archivedNotes, trashedNotes } from "../../notes";
 import { isDesktop, platform } from "../../platform";
@@ -39,6 +40,8 @@ interface NoteBin {
   notes: Note[];
   emptyText: string;
   clearLabel: string;
+  /** Ask before clear-all: only for removals that can't be undone. */
+  confirmClear?: (count: number) => Promise<boolean>;
   /** Clear-all and per-note delete. */
   remove(ids: string[]): void;
   deleteLabel: string;
@@ -49,8 +52,10 @@ interface NoteBin {
 function binRows(bin: NoteBin): HTMLElement[] {
   const { notes } = bin;
   const rows: HTMLElement[] = [
-    binHeader(bin.title, notes.length, bin.clearLabel, () => {
-      bin.remove(notes.map((note) => note.id));
+    binHeader(bin.title, notes.length, bin.clearLabel, async () => {
+      const ids = notes.map((note) => note.id);
+      if (bin.confirmClear && !(await bin.confirmClear(ids.length))) return;
+      bin.remove(ids);
       invalidate("settings");
     }),
   ];
@@ -115,6 +120,13 @@ function trashRows(): HTMLElement[] {
     notes: trashedNotes(store.state),
     emptyText: "Empty. Deleted notes end up here so you can restore them.",
     clearLabel: "Empty trash",
+    confirmClear: (count) =>
+      confirmAction({
+        title: "Empty the Trash?",
+        message: `${count} ${count === 1 ? "note is" : "notes are"} deleted for good. This can't be undone.`,
+        confirmLabel: "Empty trash",
+        danger: true,
+      }),
     remove: (ids) => deleteNotes(ids, { animate: false, purge: true }),
     deleteLabel: "Delete forever",
     visibleCount: ui.trashVisibleCount,

@@ -6,7 +6,6 @@
 // global shortcuts, window events) hand panel work to `off_main()`, and every
 // IPC command is async (runs on the async runtime, not the main thread).
 
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -16,6 +15,7 @@ use tauri::{
     WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
+use crate::debounce::Debouncer;
 use crate::motion::{Motion, MotionTarget, Outcome, Point, Rect, TICK_MS};
 use crate::settings::{SnapDisplay, SnapPosition, Theme, WindowFrame, DEFAULT_WINDOW, MIN_WINDOW};
 use crate::AppCtx;
@@ -55,7 +55,7 @@ pub struct Panel {
     /// native frame captured right before shrinking to the pill
     pre_pill: Mutex<Option<Rect>>,
     /// bumped on every move/resize; a delayed save only runs if it is still current
-    bounds_generation: Arc<AtomicU64>,
+    bounds_saver: Debouncer,
 }
 
 struct WinTarget<'a>(&'a WebviewWindow);
@@ -160,7 +160,7 @@ impl Panel {
             epoch: Instant::now(),
             motion: Arc::new(Mutex::new(MotionState { motion: Motion::default(), ticking: false })),
             pre_pill: Mutex::new(None),
-            bounds_generation: Arc::new(AtomicU64::new(0)),
+            bounds_saver: Debouncer::new(Duration::from_millis(BOUNDS_SAVE_DELAY_MS)),
         }
     }
 
@@ -241,14 +241,11 @@ impl Panel {
                 }
             }
             WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
-                let generation = app.state::<AppCtx>().panel.bounds_generation.fetch_add(1, Ordering::SeqCst) + 1;
-                let app = app.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_millis(BOUNDS_SAVE_DELAY_MS));
-                    let ctx = app.state::<AppCtx>();
-                    if ctx.panel.bounds_generation.load(Ordering::SeqCst) == generation {
-                        ctx.panel.persist_bounds();
-                    }
+                // one save once the window has been still for a moment; the
+                // waiter is off the main thread, as persist_bounds requires
+                let handle = app.clone();
+                app.state::<AppCtx>().panel.bounds_saver.call(move || {
+                    handle.state::<AppCtx>().panel.persist_bounds();
                 });
             }
             _ => {}

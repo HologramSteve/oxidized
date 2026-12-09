@@ -255,6 +255,26 @@ try {
     await waitFor("saved frame", async () => savedFrame().x === after.x && savedFrame().y === after.y);
   });
 
+  await check("hiding the panel mid-edit saves the open draft", async () => {
+    // open the editor on a note and type, without leaving the field
+    await s.exec(`
+      const card = [...document.querySelectorAll(".card")].find(c => c.textContent.includes("Typed in the desktop app"));
+      card.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    `);
+    await waitFor("editor", () => s.exec<boolean>(`return !!document.querySelector(".card-edit")`));
+    await s.exec(`
+      const ta = document.querySelector(".card-edit");
+      ta.value = "Typed in the desktop app, then edited";
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    `);
+    const hide = spawnSync("xdotool", ["key", "--clearmodifiers", "ctrl+shift+space"], { timeout: 5000 });
+    assert(hide.status === 0, "xdotool failed");
+    await waitFor("draft saved on hide", async () => notesOnDisk().includes("then edited"), 6000);
+    // bring it back for the checks below
+    spawnSync("xdotool", ["key", "--clearmodifiers", "ctrl+shift+space"], { timeout: 5000 });
+    await waitFor("panel shown again", async () => windowPosition());
+    await s.exec(`document.querySelector(".card-edit")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+  });
   await check("an edit right before quitting is flushed to disk", async () => {
     await waitFor("list", () => s.exec<boolean>(`return !!document.querySelector("#composer-input")`));
     // add a note and quit before the 350ms save debounce fires
@@ -276,7 +296,7 @@ try {
   s = await Session.start();
   await check("notes load back on the next launch", async () => {
     await waitFor("restored notes", () =>
-      s.exec<boolean>(`const t = document.body.innerText; return t.includes("Typed in the desktop app") && t.includes("Written just before quit")`)
+      s.exec<boolean>(`const t = document.body.innerText; return t.includes("then edited") && t.includes("Written just before quit")`)
     );
     assert(existsSync(notesFile + ".bak"), "no launch backup (notes.json.bak)");
   });

@@ -316,6 +316,68 @@ test("web: two open tabs don't overwrite each other's notes", async ({ page, con
   await expect(card(page, "Written in the second tab")).toBeVisible();
 });
 
+test("an open edit is saved when the window loses focus or hides", async ({ page }) => {
+  await addNote(page, "Half-finished thought");
+  await card(page, "Half-finished thought").dblclick();
+  const editor = page.locator(".card-edit");
+  await expect(editor).toBeFocused();
+  await editor.fill("Half-finished thought, now finished");
+  // no blur of the field itself: the whole window goes away
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await page.waitForTimeout(100);
+  const saved = await page.evaluate(() => localStorage.getItem("oxide-state-v1") ?? "");
+  expect(saved).toContain("now finished");
+  // still editing: nothing jumped under the cursor
+  await expect(editor).toBeFocused();
+});
+
+test("an open menu owns the keyboard: Delete doesn't reach the list; arrows + Enter pick", async ({ page }) => {
+  await addNote(page, "Menu keyboard note");
+  await card(page, "Menu keyboard note").click({ button: "right" });
+  await expect(page.locator(".ctxmenu")).toBeVisible();
+  await page.keyboard.press("Delete");
+  await page.keyboard.press(" ");
+  await expect(card(page, "Menu keyboard note")).toBeVisible();
+  await expect(card(page, "Menu keyboard note")).not.toHaveClass(/done/);
+  await expect(page.locator(".ctxmenu")).toBeVisible();
+
+  // ↓ ↓ … reaches "Mark as Important"; Enter picks it
+  const items = page.locator(".ctxmenu .ctxmenu-item:not(.disabled)");
+  const labels = await items.allTextContents();
+  const target = labels.findIndex((l) => l.startsWith("Mark as Important"));
+  expect(target).toBeGreaterThan(-1);
+  for (let i = 0; i <= target; i++) await page.keyboard.press("ArrowDown");
+  await expect(items.nth(target)).toHaveClass(/active/);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ctxmenu:not(.closing)")).toHaveCount(0);
+  await expect(card(page, "Menu keyboard note")).toHaveClass(/important/);
+});
+
+test("Empty trash asks first; Cancel keeps the notes", async ({ page }) => {
+  await addNote(page, "Trash me eventually");
+  await card(page, "Trash me eventually").click();
+  await page.keyboard.press("Delete");
+  // straight to Settings, while the card is still animating out: the Trash
+  // must pick the note up once the delete lands
+  await page.keyboard.press("Control+,");
+  await page.locator(".settings-tabs .seg-btn", { hasText: "Data" }).click();
+  const row = page.locator(".set-row", { hasText: "Trash me eventually" });
+  await expect(row).toBeVisible();
+
+  await page.getByRole("button", { name: "Empty trash" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Empty the Trash?" });
+  await expect(ask).toContainText("1 note is deleted for good");
+  await page.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+  await expect(row).toBeVisible();
+  // Esc closed only the dialog, not Settings
+  await expect(page.locator(".settings-title")).toBeVisible();
+
+  await page.getByRole("button", { name: "Empty trash" }).click();
+  await ask.getByRole("button", { name: "Empty trash" }).click();
+  await expect(row).toHaveCount(0);
+});
+
 test("drag and drop moves a note into another section", async ({ page }) => {
   await addNote(page, "Move me");
   await card(page, "Move me").dragTo(section(page, "Welcome").locator(".section-header"));
@@ -387,7 +449,10 @@ test("export and import a backup", async ({ page }) => {
   backup.state.sections.forEach((s: { notes: { text: string }[] }) => {
     for (const n of s.notes) if (n.text === "Back me up") n.text = "Restored from backup";
   });
-  page.once("dialog", (dialog) => dialog.accept());
+  // no native dialogs: the macOS webview can't show them
+  page.on("dialog", () => {
+    throw new Error("unexpected native dialog");
+  });
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
     page.locator(".set-row", { hasText: "Import notes" }).getByRole("button").click(),
@@ -397,6 +462,9 @@ test("export and import a backup", async ({ page }) => {
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(backup)),
   });
+  const ask = page.getByRole("alertdialog", { name: "Replace all notes?" });
+  await expect(ask).toContainText("can't be undone");
+  await ask.getByRole("button", { name: "Replace" }).click();
   await expect(page.locator(".toast.show")).toContainText("Notes imported");
   await page.keyboard.press("Escape");
   await expect(card(page, "Restored from backup")).toBeVisible();

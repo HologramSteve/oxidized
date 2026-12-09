@@ -66,7 +66,15 @@ function render(dirty: ReadonlySet<Scope>): void {
   if (ui.view === "list") {
     if (changed || dirty.has("list")) renderList();
     else if (dirty.has("selection")) renderSelection();
-  } else if (ui.view === "settings" && !changed && dirty.has("settings")) {
+  } else if (
+    ui.view === "settings" &&
+    !changed &&
+    (dirty.has("settings") ||
+      // the notes changed under an open Settings page (a delete finishing its
+      // exit animation, a capture, Undo): Data lists Archive/Trash and General
+      // lists the sections. Shortcuts is left alone so a recording survives.
+      (dirty.has("list") && (ui.settingsTab === "data" || ui.settingsTab === "general")))
+  ) {
     // a freshly built page is already current
     stopShortcutRecording();
     settingsView?.refresh();

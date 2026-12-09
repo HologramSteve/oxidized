@@ -11,7 +11,7 @@ import type { CapturePayload } from "../shared/ipc";
 import { mergeSettings } from "../shared/settings";
 import { parseStateJson } from "../shared/state";
 import type { AppState } from "../shared/types";
-import { addNote, navigateTo, openSettings, refreshDisplays } from "./actions";
+import { addNote, navigateTo, openSettings, refreshDisplays, saveOpenDrafts } from "./actions";
 import { isTextField } from "./dom";
 import { initGrabAnywhere } from "./grab";
 import { initKeyboard } from "./keyboard";
@@ -63,7 +63,10 @@ function onCapture({ text }: CapturePayload): void {
 
 /** Save pending edits whenever the panel might be about to go away. */
 function flushOnExit(): void {
-  const flush = () => void flushState();
+  const flush = () => {
+    saveOpenDrafts();
+    void flushState();
+  };
   window.addEventListener("blur", flush);
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => {
@@ -72,6 +75,7 @@ function flushOnExit(): void {
   // desktop: the backend asks before quitting and waits for the answer
   platform.on("hiding", flush);
   platform.on("flush", () => {
+    saveOpenDrafts();
     void flushState().finally(() => platform.flushDone());
   });
 }
