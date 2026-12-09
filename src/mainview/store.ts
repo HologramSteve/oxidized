@@ -45,11 +45,43 @@ export function persist(): void {
   saveTimer = setTimeout(() => void flushState(), SAVE_DELAY_MS);
 }
 
-/** Save pending changes now. Safe to call at any time; a no-op when nothing changed. */
+/**
+ * Take over a state another tab just saved. Its copy is on disk and newer
+ * than ours; a pending save of this tab's stale copy would overwrite it.
+ */
+export function adoptState(next: AppState): void {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  unsaved = false;
+  store.state = next;
+  clearUndo(); // placements from the old copy
+}
+
+// the save on its way to the backend. Saves never overlap: two invokes in
+// flight may reach the disk in either order, and the older one could win.
+let saving: Promise<void> | null = null;
+
+/**
+ * Save pending changes now. Safe to call at any time. Resolves once every
+ * change made before the call is on disk (or the save failed): it first
+ * waits for a save already in flight, so a flush on quit or hide never
+ * reports done while an earlier write is still pending.
+ */
 export async function flushState(): Promise<void> {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = null;
+  // re-check after each wait: another caller may have started a newer save
+  while (saving) await saving;
   if (!unsaved) return;
+  saving = writeState();
+  try {
+    await saving;
+  } finally {
+    saving = null;
+  }
+}
+
+async function writeState(): Promise<void> {
   unsaved = false;
   let ok = false;
   try {
@@ -80,9 +112,27 @@ export function updateSettings(change: (settings: OxideSettings) => void): void 
   void saveSettings();
 }
 
+// One settings save at a time (like the notes above); changes made while one
+// is in flight are sent together right after it.
+let settingsSaving: Promise<void> | null = null;
+let settingsDirty = false;
+
 /** Apply and save the current settings (they are small — no debounce). */
 export async function saveSettings(): Promise<void> {
   setSoundsEnabled(store.settings.sounds);
+  settingsDirty = true;
+  while (settingsSaving) await settingsSaving;
+  if (!settingsDirty) return; // a save that started after this change carried it
+  settingsDirty = false;
+  settingsSaving = sendSettings();
+  try {
+    await settingsSaving;
+  } finally {
+    settingsSaving = null;
+  }
+}
+
+async function sendSettings(): Promise<void> {
   try {
     const res = await platform.saveSettings(store.settings);
     const failures = [

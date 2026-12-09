@@ -92,14 +92,32 @@ fn work_area(m: &Monitor) -> Rect {
 
 /// True when enough of the frame is on some display to grab it.
 fn is_reachable(frame: Rect, monitors: &[Monitor]) -> bool {
-    monitors.iter().any(|m| {
-        let r = work_area(m);
-        let grab = (40.0 * m.scale_factor()) as i32;
+    reachable_in(frame, &screens(monitors))
+}
+
+/// Each display's work area with its scale factor (the pure input of the checks below).
+fn screens(monitors: &[Monitor]) -> Vec<(Rect, f64)> {
+    monitors.iter().map(|m| (work_area(m), m.scale_factor())).collect()
+}
+
+fn reachable_in(frame: Rect, screens: &[(Rect, f64)]) -> bool {
+    screens.iter().any(|&(r, scale)| {
+        let grab = (40.0 * scale) as i32;
         frame.x + grab < r.x + r.width as i32
             && frame.x + frame.width as i32 > r.x
             && frame.y + grab < r.y + r.height as i32
             && frame.y + frame.height as i32 > r.y
     })
+}
+
+/// Whether showing the window must first move it back onto a display. Only a
+/// real frame counts: a hidden window on Linux/GTK reports an empty 0x0 frame,
+/// and treating that as "off-screen" threw away the restored position.
+fn needs_rescue(frame: Option<Rect>, screens: &[(Rect, f64)]) -> bool {
+    match frame {
+        Some(f) if f.width > 0 && f.height > 0 => !screens.is_empty() && !reachable_in(f, screens),
+        _ => false,
+    }
 }
 
 /// Shift a frame so it sits fully inside the work area (top-left wins if it can't fit).
@@ -312,14 +330,11 @@ impl Panel {
             },
         };
         // a display may have been unplugged while the panel was hidden
-        if let Some(frame) = frame_of(&win) {
-            let monitors = self.monitors();
-            if !monitors.is_empty() && !is_reachable(frame, &monitors) {
-                if let Some(primary) = self.primary() {
-                    let wa = work_area(&primary);
-                    let offset = (DEFAULT_OFFSET * primary.scale_factor()) as i32;
-                    let _ = win.set_position(Position::Physical(PhysicalPosition::new(wa.x + offset, wa.y + offset)));
-                }
+        if needs_rescue(frame_of(&win), &screens(&self.monitors())) {
+            if let Some(primary) = self.primary() {
+                let wa = work_area(&primary);
+                let offset = (DEFAULT_OFFSET * primary.scale_factor()) as i32;
+                let _ = win.set_position(Position::Physical(PhysicalPosition::new(wa.x + offset, wa.y + offset)));
             }
         }
         let _ = win.show();
@@ -574,6 +589,20 @@ fn native_theme(theme: Theme) -> Option<tauri::Theme> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rescue_only_frames_that_are_really_off_screen() {
+        let screen = [(Rect { x: 0, y: 0, width: 1280, height: 800 }, 1.0)];
+        let on = Rect { x: 12, y: 60, width: 380, height: 680 };
+        assert!(!needs_rescue(Some(on), &screen));
+        assert!(needs_rescue(Some(Rect { x: 5000, y: 60, width: 380, height: 680 }), &screen));
+        // a hidden GTK window reports an empty frame at 0,0: that says nothing
+        // about where it will appear, so the restored position must stand
+        assert!(!needs_rescue(Some(Rect { x: 0, y: 0, width: 0, height: 0 }), &screen));
+        assert!(!needs_rescue(None, &screen));
+        // no displays reported: nowhere better to go
+        assert!(!needs_rescue(Some(Rect { x: 5000, y: 0, width: 380, height: 680 }), &[]));
+    }
 
     #[test]
     fn fit_into_keeps_frames_on_screen() {

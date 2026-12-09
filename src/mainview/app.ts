@@ -21,7 +21,8 @@ import { expandFromPill, flashPill } from "./pill";
 import { isDesktop, platform } from "./platform";
 import { mountShell } from "./shell";
 import { setSoundsEnabled, sounds } from "./sounds";
-import { env, flushState, persist, store } from "./store";
+import { invalidate } from "./render";
+import { adoptState, env, flushState, persist, store } from "./store";
 import { initTheme } from "./theme";
 import { toast } from "./toast";
 import { ui } from "./ui";
@@ -122,6 +123,12 @@ export async function boot(version: string): Promise<void> {
   mountShell();
   // only now: a capture needs the real notes to land in
   platform.onCapture(onCapture);
+  platform.onExternalState((raw) => {
+    const next = parseStateJson(raw);
+    if (!next) return;
+    adoptState(next);
+    invalidate("list", "settings");
+  });
   flushOnExit();
   wireDesktopEvents();
 }

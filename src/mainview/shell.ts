@@ -9,7 +9,7 @@ import { invalidate, flushRender, setRenderer, type Scope } from "./render";
 import { attachResizeGrip } from "./resize";
 import { ui, type View } from "./ui";
 import { stopShortcutRecording } from "./views/controls";
-import { createListView, renderList } from "./views/list";
+import { createListView, renderList, renderSelection } from "./views/list";
 import { createSettingsView, type SettingsView } from "./views/settings";
 
 // the list view keeps its DOM for the whole session, so the search box and a
@@ -65,6 +65,7 @@ function render(dirty: ReadonlySet<Scope>): void {
   const changed = showView(ui.view);
   if (ui.view === "list") {
     if (changed || dirty.has("list")) renderList();
+    else if (dirty.has("selection")) renderSelection();
   } else if (ui.view === "settings" && !changed && dirty.has("settings")) {
     // a freshly built page is already current
     stopShortcutRecording();

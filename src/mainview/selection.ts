@@ -66,13 +66,13 @@ export function clickSelect(id: string, mods: { toggle: boolean; range: boolean 
   } else {
     selectOnly(id);
   }
-  invalidate();
+  invalidate("selection");
 }
 
 export function selectAllVisible(): void {
   ui.selected.clear();
   for (const note of currentVisibleNotes()) ui.selected.add(note.id);
-  invalidate();
+  invalidate("selection");
 }
 
 export function scrollFocusedIntoView(): void {
@@ -86,7 +86,7 @@ export function focusFirstVisible(): void {
   const visible = currentVisibleNotes();
   if (visible.length === 0) return;
   selectOnly(visible[0].id);
-  invalidate();
+  invalidate("selection");
   afterRender(scrollFocusedIntoView);
 }
 
@@ -103,6 +103,6 @@ export function moveFocus(delta: number, extendSelection: boolean): void {
     ui.selected.add(next);
   }
   ui.focusedId = next;
-  invalidate();
+  invalidate("selection");
   afterRender(scrollFocusedIntoView);
 }

@@ -47,6 +47,8 @@ export interface Platform {
   windowResizeEnd(): void;
   debug(text: string): void;
   onCapture(cb: (payload: CapturePayload) => void): void;
+  /** Another copy of the app saved the notes (browser: another tab). */
+  onExternalState(cb: (json: string) => void): void;
   on(event: DesktopEvent, cb: () => void): void;
 }
 
@@ -76,6 +78,7 @@ function desktopPlatform(oxide: OxideDesktopApi): Platform {
     windowResizeEnd: () => oxide.windowResizeEnd(),
     debug: (text) => oxide.debug(text),
     onCapture: (cb) => oxide.onCapture(cb),
+    onExternalState() {}, // one window, one writer
     on: (event, cb) => oxide.on(event, cb),
   };
 }
@@ -193,6 +196,12 @@ function browserPlatform(): Platform {
       console.log("[oxide]", text);
     },
     onCapture() {},
+    onExternalState(cb) {
+      // fires in every other tab of this origin when one of them saves
+      window.addEventListener("storage", (e) => {
+        if (e.key === LS_KEY && e.newValue) cb(e.newValue);
+      });
+    },
     on() {},
   };
 }

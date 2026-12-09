@@ -22,7 +22,7 @@ import {
   toggleDone,
   toggleSectionCollapsed,
 } from "../actions";
-import { allowMotion, DRAG_CLASS, fitTextarea, h, NO_DRAG_CLASS } from "../dom";
+import { allowMotion, DRAG_CLASS, fitTextarea, h, isComposing, NO_DRAG_CLASS } from "../dom";
 import { highlightMatches, mdToHtml } from "../markdown";
 import { closeMenu, isMenuOpen } from "../menu";
 import { showAppMenu, showNoteMenu, showSectionMenu } from "../menus";
@@ -92,6 +92,10 @@ function buildTopbar(): HTMLElement {
     invalidate();
   });
   search.addEventListener("keydown", (e) => {
+    if (isComposing(e)) {
+      e.stopPropagation();
+      return;
+    }
     if (e.key === "Escape") {
       ui.query = "";
       search.value = "";
@@ -154,6 +158,7 @@ function buildComposer(): HTMLElement {
   });
   ta.addEventListener("keydown", (e) => {
     e.stopPropagation();
+    if (isComposing(e)) return;
     if (e.key === "Enter" && e.shiftKey && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       if (addNotesFromLines(ta.value) > 0) {
@@ -236,6 +241,19 @@ export function renderList(): void {
   playCardMoves(previousRects);
 }
 
+/**
+ * Selection / focus changed, nothing else: update the cards in place. A
+ * rebuild here would cost a full list render per arrow key, and would swap
+ * the card out between the two clicks of a double-click (no dblclick fires).
+ */
+export function renderSelection(): void {
+  listEl.querySelectorAll<HTMLElement>(".card[data-id]").forEach((card) => {
+    const id = card.dataset.id!;
+    card.classList.toggle("selected", ui.selected.has(id));
+    card.classList.toggle("focused", ui.focusedId === id);
+  });
+}
+
 function buildSection(section: Section, shown: Note[], query: string): HTMLElement {
   const sectionEl = h("div", "section" + (section.collapsed && !query ? " collapsed" : ""));
   sectionEl.dataset.sectionId = section.id;
@@ -260,6 +278,7 @@ function buildSection(section: Section, shown: Note[], query: string): HTMLEleme
     });
     input.addEventListener("keydown", (e) => {
       e.stopPropagation();
+      if (isComposing(e)) return;
       if (e.key === "Enter") commitRename(renaming);
       if (e.key === "Escape") cancelRename(renaming);
     });
@@ -340,6 +359,7 @@ function buildCard(note: Note): HTMLElement {
     });
     ta.addEventListener("keydown", (e) => {
       e.stopPropagation();
+      if (isComposing(e)) return;
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) commitEdit(editing);
       if (e.key === "Escape") cancelEdit(editing);
     });
@@ -421,14 +441,24 @@ function captureCardRects(): Map<string, DOMRect> {
 /** Slide cards from their old position to the new one (drag, move, delete-shift). */
 function playCardMoves(previous: Map<string, DOMRect>): void {
   if (previous.size === 0 || !allowMotion()) return;
+  // measure every card first, then animate: interleaving the two forces a
+  // layout per card (seconds with a few thousand notes)
+  const view = listEl.getBoundingClientRect();
+  const onScreen = (r: DOMRect) => r.bottom >= view.top && r.top <= view.bottom;
+  const moves: { el: HTMLElement; dx: number; dy: number }[] = [];
   listEl.querySelectorAll<HTMLElement>(".card[data-id]").forEach((el) => {
     if (el.classList.contains("anim-in")) return; // brand new, has its own entrance
     const old = previous.get(el.dataset.id!);
     if (!old) return;
     const now = el.getBoundingClientRect();
+    // a move that starts and ends out of sight needn't play
+    if (!onScreen(old) && !onScreen(now)) return;
     const dx = old.left - now.left;
     const dy = old.top - now.top;
     if (Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+    moves.push({ el, dx, dy });
+  });
+  for (const { el, dx, dy } of moves) {
     // glide past the target a touch and settle back, instead of a hard stop
     el.animate(
       [
@@ -438,7 +468,7 @@ function playCardMoves(previous: Map<string, DOMRect>): void {
       ],
       { duration: 400, easing: "cubic-bezier(0.3, 0.75, 0.35, 1)" }
     );
-  });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -558,7 +588,7 @@ function bindListEvents(): void {
     e.stopPropagation();
     if (!ui.selected.has(card.id)) {
       selectOnly(card.id);
-      invalidate();
+      invalidate("selection");
     }
     showNoteMenu(e.clientX, e.clientY);
   });
@@ -586,7 +616,7 @@ function bindBackgroundClick(): void {
     if (!target?.matches?.(".panel, .list, .section, .cards, .cards-wrap")) return;
     if (downAt && Math.abs(e.screenX - downAt.x) + Math.abs(e.screenY - downAt.y) > 4) return;
     clearSelection();
-    invalidate();
+    invalidate("selection");
   });
 }
 

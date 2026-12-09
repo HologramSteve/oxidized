@@ -4,8 +4,11 @@
 // Keeping this in its own dependency-free module lets actions request a
 // render without importing any view (views import actions, not vice versa).
 
-/** Which part of the UI is stale. The list is the default. */
-export type Scope = "list" | "settings";
+/**
+ * Which part of the UI is stale. The list is the default; "selection" is a
+ * cheap in-place update of the selected / focused cards (no rebuild).
+ */
+export type Scope = "list" | "selection" | "settings";
 
 type Renderer = (dirty: ReadonlySet<Scope>) => void;
 

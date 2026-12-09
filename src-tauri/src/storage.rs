@@ -374,6 +374,13 @@ impl SettingsStore {
                 Ok(raw) => merge_settings(&raw),
                 Err(err) => {
                     eprintln!("[oxide] failed to read settings, using defaults: {err}");
+                    // the next write replaces the file: keep the user's copy
+                    let dir = file.parent().unwrap_or(Path::new("."));
+                    let target = dir.join(format!("settings.corrupt-{}.json", timestamp()));
+                    match fs::write(&target, &text) {
+                        Ok(()) => eprintln!("[oxide] kept the unreadable settings file as {}", target.display()),
+                        Err(err) => eprintln!("[oxide] failed to preserve the unreadable settings file: {err}"),
+                    }
                     Settings::default()
                 }
             },
@@ -527,6 +534,25 @@ mod tests {
 
         fs::write(&file, "not json").unwrap();
         assert_eq!(SettingsStore::open(file).current(), Settings::default());
+    }
+
+    #[test]
+    fn an_unreadable_settings_file_is_kept_aside_before_it_is_overwritten() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.json");
+        let broken = r#"{"shortcuts":{"togglePanel":"Alt+Space"},"sounds":false"#; // truncated
+        fs::write(&file, broken).unwrap();
+        let store = SettingsStore::open(file.clone());
+        assert_eq!(store.current(), Settings::default());
+        // the first window move rewrites settings.json
+        store.set_window(WindowFrame { width: 400.0, height: 600.0, x: Some(5.0), y: Some(6.0) });
+        let kept: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_name().to_string_lossy().starts_with("settings.corrupt-"))
+            .collect();
+        assert_eq!(kept.len(), 1, "the user's settings were overwritten without a copy");
+        assert_eq!(fs::read_to_string(kept[0].path()).unwrap(), broken);
     }
 
     #[test]

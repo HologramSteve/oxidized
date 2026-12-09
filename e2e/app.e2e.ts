@@ -208,6 +208,114 @@ test("new sections can be created, renamed and jumped to", async ({ page }) => {
   await expect(section(page, "Research")).toBeVisible();
 });
 
+/** A keydown sent while an IME composition is open (Enter/Esc confirm or cancel the candidate). */
+async function composingKey(page: Page, selector: string, key: string, mods: { ctrlKey?: boolean } = {}) {
+  await page.locator(selector).evaluate(
+    (el, { key, mods }) =>
+      el.dispatchEvent(
+        new KeyboardEvent("keydown", { key, isComposing: true, keyCode: 229, bubbles: true, cancelable: true, ...mods })
+      ),
+    { key, mods }
+  );
+}
+
+test("IME: Enter and Esc that only finish a composition don't add, commit or cancel", async ({ page }) => {
+  // composer: confirming a candidate with Enter must not add the half-typed note
+  await composer(page).fill("にほん");
+  await composingKey(page, "#composer-input", "Enter");
+  await expect(composer(page)).toHaveValue("にほん");
+  await expect(card(page, "にほん")).toHaveCount(0);
+  await composer(page).press("Enter");
+  await expect(card(page, "にほん")).toBeVisible();
+
+  // editing a note: Esc closes the candidate list, not the editor (the draft survives)
+  await leaveComposer(page);
+  await card(page, "にほん").click();
+  await page.keyboard.press("Enter");
+  const editor = page.locator(".card-edit");
+  await editor.fill("にほんご");
+  await composingKey(page, ".card-edit", "Escape");
+  await composingKey(page, ".card-edit", "Enter", { ctrlKey: true });
+  await expect(editor).toHaveCount(1);
+  await expect(editor).toHaveValue("にほんご");
+  await editor.press("Control+Enter");
+  await expect(card(page, "にほんご")).toBeVisible();
+
+  // renaming a section
+  await section(page, "Prompt queue").locator(".section-title").dblclick();
+  const rename = page.locator(".section-title-input");
+  await rename.fill("キュー");
+  await composingKey(page, ".section-title-input", "Enter");
+  await composingKey(page, ".section-title-input", "Escape");
+  await expect(rename).toHaveCount(1);
+  await rename.press("Enter");
+  await expect(section(page, "キュー")).toBeVisible();
+
+  // search: Esc mid-composition keeps the query
+  await page.locator("#search").fill("にほ");
+  await composingKey(page, "#search", "Escape");
+  await expect(page.locator("#search")).toHaveValue("にほ");
+});
+
+test("double-click edits a note; selecting doesn't rebuild the cards", async ({ page }) => {
+  const target = card(page, "Right-click a card");
+  await target.evaluate((el) => ((el as HTMLElement & { marked?: boolean }).marked = true));
+  await target.click();
+  await expect(target).toHaveClass(/selected/);
+  await page.keyboard.press("ArrowDown");
+  await expect(target).not.toHaveClass(/selected/);
+  // the same DOM node: a selection change only flips classes
+  expect(await target.evaluate((el) => (el as HTMLElement & { marked?: boolean }).marked)).toBe(true);
+
+  await target.dblclick();
+  await expect(page.locator(".card-edit")).toBeFocused();
+});
+
+test("a list of 2,000 notes stays responsive while searching and moving the selection", async ({ page }) => {
+  await page.waitForTimeout(500); // let the first-run save land before replacing it
+  await page.evaluate(() => {
+    const notes = Array.from({ length: 2000 }, (_, i) => ({ id: `n${i}`, text: `Note **${i}**`, done: false, createdAt: 1 }));
+    localStorage.setItem(
+      "oxide-state-v1",
+      JSON.stringify({ sections: [{ id: "s", title: "Big", collapsed: false, notes }], activeSectionId: "s" })
+    );
+  });
+  await page.reload();
+  await expect(page.locator(".card")).toHaveCount(2000, { timeout: 15_000 });
+  const timed = async (fn: () => Promise<void>) => {
+    const start = Date.now();
+    await fn();
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
+    return Date.now() - start;
+  };
+  // filtering used to interleave layout reads and animation writes per card (~20s here)
+  const search = await timed(() => page.locator("#search").fill("1"));
+  await page.locator("#search").press("ArrowDown");
+  const arrows = await timed(async () => {
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
+  });
+  expect(search).toBeLessThan(8000);
+  expect(arrows).toBeLessThan(2000);
+});
+
+test("web: two open tabs don't overwrite each other's notes", async ({ page, context }) => {
+  await page.waitForTimeout(500); // first-run save
+  const other = await context.newPage();
+  await other.goto("/");
+  await expect(other.locator(".panel")).toBeVisible();
+
+  await addNote(page, "Written in the first tab");
+  await page.waitForTimeout(500); // saved
+  // the second tab picks it up instead of holding on to its stale copy
+  await expect(card(other, "Written in the first tab")).toBeVisible();
+  await addNote(other, "Written in the second tab");
+  await other.waitForTimeout(500);
+
+  await page.reload();
+  await expect(card(page, "Written in the first tab")).toBeVisible();
+  await expect(card(page, "Written in the second tab")).toBeVisible();
+});
+
 test("drag and drop moves a note into another section", async ({ page }) => {
   await addNote(page, "Move me");
   await card(page, "Move me").dragTo(section(page, "Welcome").locator(".section-header"));

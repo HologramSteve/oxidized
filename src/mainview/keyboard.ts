@@ -16,7 +16,7 @@ import {
   undo,
 } from "./actions";
 import { closeCheatSheet, isCheatSheetOpen, toggleCheatSheet } from "./cheatsheet";
-import { isTextField } from "./dom";
+import { isComposing, isTextField } from "./dom";
 import { closeMenu, isMenuOpen } from "./menu";
 import { isDesktop, platform } from "./platform";
 import { flushState, store } from "./store";
@@ -36,7 +36,7 @@ function focusField(id: string): void {
 
 function onKeyDown(e: KeyboardEvent): void {
   // autofill and some IMEs dispatch keydown events without a key
-  if (ui.pill || !e.key) return;
+  if (ui.pill || !e.key || isComposing(e)) return;
 
   const inField = isTextField(e.target);
   const mod = e.ctrlKey || e.metaKey;
@@ -106,7 +106,7 @@ function onKeyDown(e: KeyboardEvent): void {
       return;
     }
     clearSelection();
-    invalidate();
+    invalidate("selection");
     return;
   }
 

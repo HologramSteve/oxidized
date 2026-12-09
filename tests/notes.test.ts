@@ -139,6 +139,23 @@ describe("undo placements", () => {
     expect(trash(state)!.notes).toHaveLength(0);
   });
 
+  test("keeps changes made to the note after the snapshot", () => {
+    // delete, restore it from the Trash, edit it — then a late Ctrl+Z
+    const state = sample();
+    const snapshot = notes.snapshotPlacements(state, ["a2"]);
+    notes.trashNotes(state, ["a2"]);
+    notes.restoreNotes(state, ["a2"]);
+    const live = notes.findEntry(state, "a2")!.note;
+    live.text = "edited after restore";
+    live.done = true;
+    notes.restorePlacements(state, snapshot);
+    const back = notes.findEntry(state, "a2")!;
+    expect(back.section.id).toBe("A");
+    expect(back.note.text).toBe("edited after restore");
+    expect(back.note.done).toBe(true);
+    expect(ids(state, "A")).toEqual(["a1", "a2", "a3"]);
+  });
+
   test("falls back to the first visible section when the origin is gone", () => {
     const state = sample();
     const snapshot = notes.snapshotPlacements(state, ["b1"]);

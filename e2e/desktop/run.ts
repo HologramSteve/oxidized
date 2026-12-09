@@ -127,6 +127,25 @@ class Session {
   }
 }
 
+/** The panel's on-screen position (X11, via xdotool), or null while it isn't mapped. */
+function windowPosition(): { x: number; y: number } | null {
+  const ids = spawnSync("xdotool", ["search", "--onlyvisible", "--name", "^Oxide$"], { timeout: 5000, encoding: "utf8" });
+  const id = ids.stdout?.trim().split("\n")[0];
+  if (!id) return null;
+  const geo = spawnSync("xdotool", ["getwindowgeometry", "--shell", id], { timeout: 5000, encoding: "utf8" });
+  const x = /^X=(-?\d+)$/m.exec(geo.stdout ?? "");
+  const y = /^Y=(-?\d+)$/m.exec(geo.stdout ?? "");
+  return x && y ? { x: Number(x[1]), y: Number(y[1]) } : null;
+}
+
+function savedFrame(): { x?: number; y?: number } {
+  try {
+    return JSON.parse(readFileSync(join(dataDir, "settings.json"), "utf8")).window ?? {};
+  } catch {
+    return {};
+  }
+}
+
 function notesOnDisk(): string {
   return existsSync(notesFile) ? readFileSync(notesFile, "utf8") : "";
 }
@@ -223,6 +242,19 @@ try {
     await s.key("Escape");
   });
 
+  await check("the snap shortcut moves the window and the spot is saved", async () => {
+    const before = await waitFor("window on screen", async () => windowPosition());
+    const key = spawnSync("xdotool", ["key", "--clearmodifiers", "ctrl+shift+m"], { timeout: 5000 });
+    assert(key.status === 0, "xdotool failed");
+    // snap position "left": 12px in from the left edge of the work area
+    const after = await waitFor("snapped", async () => {
+      const pos = windowPosition();
+      return pos && pos.x === 12 ? pos : null;
+    });
+    assert(after.x !== before.x || after.y !== before.y, `window didn't move from ${JSON.stringify(before)}`);
+    await waitFor("saved frame", async () => savedFrame().x === after.x && savedFrame().y === after.y);
+  });
+
   await check("an edit right before quitting is flushed to disk", async () => {
     await waitFor("list", () => s.exec<boolean>(`return !!document.querySelector("#composer-input")`));
     // add a note and quit before the 350ms save debounce fires
@@ -247,6 +279,17 @@ try {
       s.exec<boolean>(`const t = document.body.innerText; return t.includes("Typed in the desktop app") && t.includes("Written just before quit")`)
     );
     assert(existsSync(notesFile + ".bak"), "no launch backup (notes.json.bak)");
+  });
+  await check("the window reopens where it was saved", async () => {
+    const saved = savedFrame();
+    assert(typeof saved.x === "number" && typeof saved.y === "number", `no saved position: ${JSON.stringify(saved)}`);
+    const pos = await waitFor("window on screen", async () => windowPosition());
+    await sleep(500); // nothing may move it after it shows
+    const settled = windowPosition() ?? pos;
+    assert(
+      settled.x === saved.x && settled.y === saved.y,
+      `opened at ${settled.x},${settled.y}, saved ${saved.x},${saved.y}`
+    );
   });
   await s.end();
 } catch (err) {

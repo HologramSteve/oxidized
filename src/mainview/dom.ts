@@ -42,3 +42,12 @@ export function isTextField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable;
 }
+
+/**
+ * True while an IME composition is open: Enter / Esc then confirm or cancel
+ * the candidate and must not act as app keys. (Safari/WebKit reports the
+ * confirming Enter with keyCode 229 rather than isComposing.)
+ */
+export function isComposing(e: KeyboardEvent): boolean {
+  return e.isComposing || e.keyCode === 229;
+}

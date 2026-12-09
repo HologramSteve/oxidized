@@ -455,15 +455,19 @@ export function snapshotPlacements(state: AppState, ids: Iterable<string>): Plac
 
 /** Put notes back where a snapshot found them. Returns the restored note ids. */
 export function restorePlacements(state: AppState, placements: Placement[]): string[] {
-  takeNotes(
-    state,
-    placements.map((placement) => placement.note.id)
+  // the notes as they are now: edits made since the snapshot (e.g. after
+  // restoring one from the Trash by hand) must survive the undo
+  const live = new Map(
+    takeNotes(
+      state,
+      placements.map((placement) => placement.note.id)
+    ).map((note) => [note.id, note])
   );
   const restored: string[] = [];
   for (const placement of placements) {
     const dest = findSection(state, placement.sectionId) ?? firstVisibleSection(state);
     if (!dest) continue;
-    const note: Note = { ...placement.note };
+    const note: Note = { ...(live.get(placement.note.id) ?? placement.note) };
     if (!isTrash(dest)) delete note.deletedAt;
     const index = Math.max(0, Math.min(placement.index, dest.notes.length));
     dest.notes.splice(index, 0, note);
