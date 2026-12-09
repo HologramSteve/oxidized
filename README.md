@@ -6,6 +6,20 @@ Everything stays local. There are no accounts, sync services, or telemetry.
 
 ## Changelog
 
+### Unreleased
+
+- **Rebuilt in Rust** — The desktop app now runs on Tauri 2 with a Rust backend instead of Electron. Downloads are about a tenth of the size, it starts faster, and it uses the system webview. Notes and settings files stay where they are and in the same format.
+- **Native double-tap capture** — On Windows, the double-tap hook is now built into the app rather than a hidden PowerShell helper.
+- **Undo right in the toast** — Deleting or archiving notes shows an **Undo** button in the toast.
+- **Keyboard cheat sheet** — Press `?` (or ⋯ → Keyboard shortcuts) for every panel shortcut at a glance.
+- **Paste a list, get a list** — In the composer, `Ctrl+Shift+Enter` adds one note per line, with bullets and numbering stripped.
+- **Jump between sections** — `Ctrl+1` … `Ctrl+9` jumps to a section and selects its first note.
+- **Esc hides the panel** — Optional, in Settings → General.
+- **Tray actions** — The tray menu can open a new note, capture the clipboard, or open Settings directly.
+- **Check for updates** — Settings → About can check GitHub for a newer release (only when you click it).
+- **Smaller fixes** — `Ctrl+,` now opens Settings even while typing in the composer; no theme flash on launch; browser accelerators like reload and print no longer fire inside the desktop app.
+- **Tests** — End-to-end tests for both the browser build (Playwright) and the real desktop app (WebDriver via tauri-driver), plus Rust unit tests for storage, settings, motion, and capture.
+
 ### 1.2.0
 
 - **Tabbed Settings** — Settings is split into General, Shortcuts, Data, and About instead of one long page. The separate About screen is gone.
@@ -63,18 +77,37 @@ bun run web
 
 Then open `http://localhost:4820`. Browser mode stores notes and settings in `localStorage`.
 
-Run the desktop version (Electron — bundles the main process + preload, starts
-the web dev server for the view, then launches the app):
+Run the desktop version (Tauri: starts the web dev server for the view, builds the Rust backend, and launches the app):
 
 ```sh
 bun run dev
 ```
 
-Build installers with electron-builder (into `artifacts/`):
+This needs a Rust toolchain ([rustup](https://rustup.rs)). On Linux, also install the WebKitGTK build dependencies:
+
+```sh
+sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+```
+
+Build installers (into `src-tauri/target/release/bundle/`: NSIS on Windows, dmg/app on macOS, AppImage/deb on Linux):
 
 ```sh
 bun run build
 ```
+
+Set `OXIDE_DATA_DIR=<dir>` to keep a dev or test run away from your real notes.
+
+## Tests
+
+```sh
+bunx tsc --noEmit        # typecheck
+bun test                 # TypeScript unit tests
+bun run test:rust        # Rust unit tests
+bun run e2e              # Playwright end-to-end tests against the browser build
+bun run e2e:desktop      # WebDriver end-to-end tests against the desktop app (Linux; see below)
+```
+
+`e2e:desktop` drives a debug build through [`tauri-driver`](https://crates.io/crates/tauri-driver) and WebKitWebDriver. Build it with `bunx tauri build --debug --no-bundle`, install `tauri-driver` with `cargo install tauri-driver --locked`, and run under X11 (CI uses `xvfb-run` with `webkit2gtk-driver`, `xdotool`, and `xclip`).
 
 ## Platform support
 
@@ -89,7 +122,7 @@ Browser mode works independently of the desktop shell and can be used on other p
 
 ## Releases
 
-Releases are published from the GitHub Actions website. The workflow updates the application version, commits it to `main`, creates the release tag, builds macOS, Windows, and Ubuntu artifacts, and publishes the GitHub release.
+Releases are published from the GitHub Actions website. The workflow updates the application version, commits it to `main`, creates the release tag, builds macOS, Windows, and Ubuntu installers with Tauri, and publishes the GitHub release.
 
 Before the first release, make sure the repository allows GitHub Actions to write repository contents and that branch protection allows the Actions bot to push the version commit to `main`.
 
@@ -106,7 +139,7 @@ The version must be a new `X.Y.Z` semantic version. The workflow also updates th
 
 ## Marketing site
 
-The page in `site/` is deployed to GitHub Pages by the **Site** workflow on every push to `main` that touches `site/`, and on manual **Run workflow**.
+The page in `site/` is deployed to GitHub Pages by the **Site** workflow on every push to `main` that touches `site/` or the app's view code, and on manual **Run workflow**. The browser build of the app ships alongside it at `/app/`, so visitors can try Oxide without installing anything.
 
 Live: [https://hologramsteve.github.io/oxidized/](https://hologramsteve.github.io/oxidized/)
 
@@ -116,7 +149,7 @@ Local preview:
 bun run site
 ```
 
-Then open `http://localhost:5173`. Drop screenshots in `site/shots/1.png` … `4.png` and commit them so they ship with the page.
+Then open `http://localhost:5173` (the browser app is at `/app/`). Drop screenshots in `site/shots/1.png` … `4.png` and commit them so they ship with the page.
 
 ## Shortcuts
 
@@ -148,53 +181,59 @@ Panel shortcuts:
 | `Ctrl+Z` | Undo last delete or archive |
 | `Ctrl+,` | Open Settings |
 | `/` or `Ctrl+F` | Focus search |
+| `Ctrl+1` … `Ctrl+9` | Jump to a section |
+| `Ctrl+Shift+Enter` (composer) | Add one note per line |
+| `?` | Show all keyboard shortcuts |
+| `Esc` | Clear the selection (or hide the panel, if enabled in Settings) |
 | Type with nothing selected | Focus the composer |
 
 Right-click notes and sections for additional actions. Double-click a note to edit it and double-click a section title to rename it.
 
 ## Tech stack
 
-- **Bun** for package scripts, filesystem access, and build tooling (bundling main, preload, and view).
+- **Rust + Tauri 2** for the desktop shell: the window, tray, global shortcuts, clipboard, storage, and packaging. It uses the system webview (WebView2, WKWebView, WebKitGTK).
+- **Bun** for package scripts, the dev server, and bundling the interface.
 - **TypeScript** with strict type checking.
-- **Electron** for the native desktop window, preload IPC bridge, global shortcuts, and packaging (electron-builder).
 - **Vanilla TypeScript and CSS** for the interface. There is no frontend framework.
-- **Windows APIs and a PowerShell helper** for the double-tap keyboard hook.
+- **Win32 APIs** (a low-level keyboard hook) for double-tap capture on Windows.
 - **Local storage** through JSON files on desktop and browser `localStorage` in web mode.
+- **Playwright** and **WebDriver** (tauri-driver) for end-to-end tests.
 
 ## Project structure
 
 ```text
 oxidized/
-|-- assets/
-|   |-- icon.ico               Windows application icon
-|   `-- icon.png               Cross-platform icon source (dev + electron-builder)
-|-- scripts/
-|   |-- build-app.ts           Bundles main/preload (dist-electron/) and view (dist-renderer/)
-|   `-- dev.ts                 Dev orchestrator: serve.ts + Electron
-|-- electron-builder.yml       electron-builder targets (NSIS/zip, dmg/zip, AppImage/deb)
-|-- package.json               Scripts and dependencies
-|-- serve.ts                   Browser-mode development server
+|-- assets/                    Icon sources
+|-- e2e/
+|   |-- app.e2e.ts             Playwright tests (browser build)
+|   `-- desktop/run.ts         WebDriver tests (desktop app via tauri-driver)
+|-- scripts/build-web.ts       Bundles the interface into dist-renderer/
+|-- serve.ts                   Browser-mode development server (also the Tauri dev URL)
+|-- site/                      Marketing page (GitHub Pages)
+|-- src-tauri/                 Desktop app (Rust)
+|   |-- tauri.conf.json        Window, bundle, and security config
+|   `-- src/
+|       |-- lib.rs             Wiring: app state, capture, tray, lifecycle
+|       |-- panel.rs           The window: show/hide, pill frame, snap, placement
+|       |-- motion.rs          Window drag, momentum glide, resize
+|       |-- storage.rs         Data paths, atomic writes, notes + settings files
+|       |-- settings.rs        Settings types and validation (mirrors src/shared/settings.ts)
+|       |-- shortcuts.rs       Global shortcuts
+|       |-- doubletap.rs       Double-tap capture (Windows keyboard hook)
+|       `-- commands.rs        Commands the interface calls
 `-- src/
-    |-- main/                  Electron main process
-    |   |-- index.ts           Wiring: capture, tray, app lifecycle
-    |   |-- panel.ts           The window: show/hide, pill frame, snap
-    |   |-- motion.ts          Window drag, momentum glide, resize
-    |   |-- storage.ts         Data paths, atomic writes, notes + settings files
-    |   |-- shortcuts.ts       Global shortcuts
-    |   |-- shiftshift.ts      Windows double-tap capture helper
-    |   |-- ipc.ts             IPC handlers
-    |   `-- preload.ts         contextBridge → window.oxide
     |-- mainview/              The interface (desktop window and website)
     |   |-- index.html         Window shell
     |   |-- index.ts           Entry point and app version
     |   |-- app.ts             Startup
+    |   |-- desktop.ts         Tauri bridge (commands + events)
     |   |-- platform.ts        Desktop vs. browser storage and window calls
     |   |-- store.ts, ui.ts    Saved state and settings / transient UI state
     |   |-- notes.ts           Pure operations on notes and sections
     |   |-- actions.ts         User commands
     |   |-- shell.ts           Panel and view switching
     |   |-- views/             Note list, Settings tabs, shared row widgets
-    |   |-- menus.ts, keyboard.ts, selection.ts, pill.ts, ...
+    |   |-- menus.ts, keyboard.ts, cheatsheet.ts, selection.ts, pill.ts, ...
     |   |-- style.css          Panel, cards, settings, and animations
     |   |-- sounds.ts          UI sounds
     |   `-- logo.ts            Embedded About logos
@@ -202,16 +241,16 @@ oxidized/
         |-- types.ts           Shared state types and defaults
         |-- settings.ts        Settings validation
         |-- state.ts           Notes-file validation, Archive/Trash helpers
-        `-- ipc.ts             Desktop IPC contract (channels + OxideDesktopApi)
+        `-- ipc.ts             Desktop command/event names and OxideDesktopApi
 tests/                         Unit tests (bun test)
 ```
 
 ## Local data
 
-Desktop data is stored under:
+Desktop data is stored under `%LOCALAPPDATA%\oxidized` on Windows and `~/.local/share/oxidized` elsewhere:
 
 ```text
-%LOCALAPPDATA%\oxidized\
+oxidized/
 |-- settings.json
 `-- blobs/
     |-- notes.json
@@ -224,6 +263,7 @@ Oxide does not upload or synchronize this data.
 
 ## Windows notes
 
+- Double-tap capture is Windows-only for now. On macOS and Linux, use the clipboard shortcut.
 - The double-tap capture helper briefly uses `Ctrl+C` to read the selected text. This can temporarily replace the clipboard contents.
 - Capturing from elevated administrator windows may not work when Oxide is running without administrator privileges.
 - Windows 10 has been tested and works, but it is outside the official support policy.

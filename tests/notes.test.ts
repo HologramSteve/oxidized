@@ -301,3 +301,19 @@ describe("queries", () => {
     expect(notes.formatForCopy(list, "markdown")).toBe("- one two\n- three");
   });
 });
+
+describe("splitLines", () => {
+  test("one entry per non-empty line, list markers stripped", () => {
+    expect(notes.splitLines("- first\n\n* second\r\n3. third\n  4) fourth  \n• fifth\n   ")).toEqual([
+      "first",
+      "second",
+      "third",
+      "fourth",
+      "fifth",
+    ]);
+  });
+
+  test("keeps text that merely starts with a number or dash", () => {
+    expect(notes.splitLines("2024 plans\n-dash")).toEqual(["2024 plans", "-dash"]);
+  });
+});

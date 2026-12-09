@@ -15,7 +15,11 @@ import { toast } from "./toast";
 export const env = {
   version: "",
   /** Where the data lives, as shown in Settings. */
-  dataLocation: platform.isDesktop ? "%LOCALAPPDATA%\\oxidized" : "localStorage",
+  dataLocation: platform.isDesktop ? "…" : "localStorage",
+  /** Desktop OS ("windows" | "macos" | "linux"), empty in the browser. */
+  os: "",
+  /** Whether double-tap capture works here (Windows desktop). */
+  doubleTap: false,
 };
 
 export const store: { state: AppState; settings: OxideSettings } = {

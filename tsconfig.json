@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["src", "tests", "serve.ts", "scripts"]
+  "include": ["src", "tests", "e2e", "serve.ts", "scripts", "playwright.config.ts", "site/serve.ts"]
 }

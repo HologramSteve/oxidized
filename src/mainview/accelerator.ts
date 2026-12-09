@@ -1,4 +1,5 @@
-// Turns a key press into an Electron accelerator string for the global
+// Turns a key press into an accelerator string (Electron-style, which the
+// Tauri global-shortcut parser also reads) for the global
 // shortcut recorder. Pure (takes the few KeyboardEvent fields it needs), so
 // it is covered by tests/accelerator.test.ts.
 
@@ -13,7 +14,7 @@ export interface KeyPress {
 
 const MODIFIER_KEYS = new Set(["Control", "Shift", "Alt", "Meta", "AltGraph"]);
 
-// KeyboardEvent.key → Electron accelerator key, where the names differ
+// KeyboardEvent.key → accelerator key, where the names differ
 const NAMED_KEYS: Record<string, string> = {
   " ": "Space",
   "+": "Plus",
@@ -51,7 +52,7 @@ function acceleratorKey(press: KeyPress): string | null {
 
 /**
  * The accelerator for a key press, or null when it can't be one: global
- * shortcuts need at least one modifier and a key Electron can name.
+ * shortcuts need at least one modifier and a key the parser can name.
  */
 export function acceleratorFromKeyPress(press: KeyPress): string | null {
   if (isModifierKey(press.key)) return null;

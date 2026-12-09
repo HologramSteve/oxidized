@@ -11,6 +11,7 @@
         try {
           var raw = localStorage.getItem("oxide-settings-v1");
           if (raw) pref = JSON.parse(raw).theme || "system";
+          pref = localStorage.getItem("oxide-theme") || pref;
         } catch (e) {}
         var dark =
           pref === "dark" ||

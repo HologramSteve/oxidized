@@ -4,7 +4,7 @@ import type { DisplayInfo } from "../../../shared/ipc";
 import type { SnapDisplay, SnapPosition } from "../../../shared/types";
 import { TAP_WINDOW_MS } from "../../../shared/types";
 import { h } from "../../dom";
-import { store, updateSettings as update } from "../../store";
+import { env, store, updateSettings as update } from "../../store";
 import { ui } from "../../ui";
 import {
   numberRow,
@@ -133,7 +133,9 @@ export function shortcutRows(): HTMLElement[] {
     ),
     toggleRow(
       "Double-tap capture",
-      "Tap the capture key twice to grab the current selection",
+      env.doubleTap
+        ? "Tap the capture key twice to grab the current selection"
+        : "Windows only for now — use the clipboard shortcut here",
       keys.doubleShiftCapture,
       (v) => {
         update((s) => (s.shortcuts.doubleShiftCapture = v));

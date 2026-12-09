@@ -10,6 +10,7 @@ import { isHidden } from "../../shared/state";
 import type { Note, Section } from "../../shared/types";
 import {
   addNote,
+  addNotesFromLines,
   cancelEdit,
   cancelRename,
   commitEdit,
@@ -138,22 +139,41 @@ function buildComposer(): HTMLElement {
   ta.rows = 1;
   ta.placeholder = "Add a note or prompt";
   ta.id = "composer-input";
-  ta.addEventListener("input", () => fitTextarea(ta, COMPOSER_MAX_HEIGHT));
+  // multi-line drafts get a hint about adding one note per line
+  const hint = h("div", "composer-hint", "Ctrl ⇧ ↵ adds one note per line");
+  const syncHint = () => composer.classList.toggle("multiline", /\n\s*\S/.test(ta.value));
+  const reset = () => {
+    ta.value = "";
+    ta.style.height = "auto";
+    syncHint();
+    ta.focus();
+  };
+  ta.addEventListener("input", () => {
+    fitTextarea(ta, COMPOSER_MAX_HEIGHT);
+    syncHint();
+  });
   ta.addEventListener("keydown", (e) => {
     e.stopPropagation();
+    if (e.key === "Enter" && e.shiftKey && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      if (addNotesFromLines(ta.value) > 0) {
+        sounds.pop();
+        reset();
+      }
+      return;
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       if (addNote(ta.value)) {
         sounds.pop();
-        ta.value = "";
-        ta.style.height = "auto";
-        ta.focus();
+        reset();
       }
     }
     if (e.key === "Escape") ta.blur();
   });
   inner.appendChild(ta);
   composer.appendChild(inner);
+  composer.appendChild(hint);
   return composer;
 }
 

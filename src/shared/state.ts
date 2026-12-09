@@ -1,4 +1,5 @@
-// Note-state validation, shared by the main process and the view.
+// Note-state validation for the view. (The desktop backend only checks the
+// outer shape before trusting a file: src-tauri/src/storage.rs is_valid_state.)
 //
 // The state file is a single JSON blob that may come from an older build, a
 // backup someone edited by hand, or a half-written file. parseAppState()

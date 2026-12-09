@@ -1,6 +1,6 @@
 // Grab-anywhere window dragging (desktop).
 //
-// The main process moves the window (it tracks the cursor and glides with
+// The desktop backend (src-tauri/src/motion.rs) moves the window (it tracks the cursor and glides with
 // momentum on release); here we only decide whether a mousedown starts a
 // drag. Bare surfaces (panel padding, gaps between cards, empty list space)
 // are grab handles — while cards, headers, inputs and scrollbars keep
@@ -41,7 +41,7 @@ export function initGrabAnywhere(): void {
     (e) => {
       if (dragging || e.button !== 0 || !startsDrag(e)) return;
       dragging = true;
-      // the main process samples the window position and glides on release
+      // the backend samples the window position and glides on release
       platform.windowDragStart();
     },
     true // capture: runs before any widget handlers

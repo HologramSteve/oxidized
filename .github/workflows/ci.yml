@@ -13,9 +13,12 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  typecheck:
-    name: Typecheck, tests and browser bundle
+  view:
+    name: Typecheck, unit tests, browser e2e
     runs-on: ubuntu-latest
 
     steps:
@@ -37,7 +40,63 @@ jobs:
         run: bun test
 
       - name: Bundle browser view
-        run: bun build src/mainview/index.ts --target browser --outdir "$RUNNER_TEMP/oxide-web"
+        run: bun run build:web
+
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Browser end-to-end tests
+        run: bunx playwright test
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: test-results/
+          retention-days: 7
+
+  backend:
+    name: Rust tests + desktop e2e (Linux)
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev \
+            webkit2gtk-driver xvfb xdotool xclip dbus-x11
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Rust unit tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Install tauri-driver
+        run: cargo install tauri-driver --locked
+
+      - name: Build the desktop app (debug, no bundle)
+        run: bunx tauri build --debug --no-bundle
+
+      - name: Desktop end-to-end tests
+        run: xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bun e2e/desktop/run.ts
 
   desktop-build:
     name: Desktop build (${{ matrix.platform }})
@@ -52,22 +111,36 @@ jobs:
           - os: ubuntu-22.04
             platform: Ubuntu 22.04+
     runs-on: ${{ matrix.os }}
-    env:
-      # no code-signing certificates are configured — don't fail trying to
-      # auto-discover identities on macOS/Windows
-      CSC_IDENTITY_AUTO_DISCOVERY: false
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Install system dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.14
 
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build desktop app (electron-builder)
+      - name: Build desktop installers (tauri build)
         run: bun run build
+
+      - name: List bundles
+        shell: bash
+        run: find src-tauri/target/release/bundle -maxdepth 2 -type f -print

@@ -1,5 +1,5 @@
 // Oxide — floating, keyboard-first scratchpad for scattered AI work.
-// Runs both as a plain website and inside the Electron window.
+// Runs both as a plain website and inside the Tauri desktop window.
 //
 // This file is only the entry point; the app itself starts in ./app.ts.
 // The release workflow rewrites the version line below (and package.json),

@@ -68,7 +68,7 @@ export function minimizeToPill(): void {
   panel.style.height = PILL_H + "px";
   updatePillLabel();
   sounds.pop();
-  // once the morph is done, shrink the actual window (desktop); main snapshots
+  // once the morph is done, shrink the actual window (desktop); the backend snapshots
   // the native frame first so expanding restores it exactly
   setTimeout(() => {
     if (generation !== morphGeneration) return;
@@ -82,7 +82,7 @@ export function expandFromPill(): void {
   if (!panel) return;
   ui.pill = false;
   const generation = ++morphGeneration;
-  // grow the window first so the panel has room to morph back — main restores
+  // grow the window first so the panel has room to morph back — the backend restores
   // the exact native frame it snapshotted at minimize (sizes can't stack)
   platform.pillRestore();
   requestAnimationFrame(() => {

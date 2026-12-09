@@ -21,7 +21,7 @@ export function attachResizeGrip(panel: HTMLElement): void {
 }
 
 /**
- * Desktop: main tracks the cursor in DIP and resizes the window (and saves
+ * Desktop: the backend runs the platform resize loop (or tracks the cursor
  * the new frame); renderer screenX is unreliable on a transparent layered
  * HWND, and grab-anywhere would otherwise steal the gesture.
  */

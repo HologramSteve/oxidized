@@ -1,4 +1,5 @@
-// Website mode: serves the same UI that runs inside the Electron window.
+// Website mode: serves the same UI that runs inside the desktop window, and is
+// the dev server `tauri dev` points the desktop app at (devUrl).
 // Usage: bun serve.ts  →  http://localhost:4820
 
 const PORT = 4820;

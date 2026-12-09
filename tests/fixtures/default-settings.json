@@ -1,0 +1,22 @@
+{
+  "shortcuts": {
+    "togglePanel": "CommandOrControl+Shift+Space",
+    "captureClipboard": "CommandOrControl+Shift+C",
+    "doubleShiftCapture": true,
+    "doubleShiftWindowMs": 400,
+    "doubleTapKey": "shift",
+    "snapWindow": "CommandOrControl+Shift+M"
+  },
+  "snapPosition": "left",
+  "snapDisplay": "primary",
+  "sounds": true,
+  "dedupeCaptures": true,
+  "alwaysOnTop": true,
+  "theme": "system",
+  "autoCompleteOnCopy": true,
+  "expandOnCapture": false,
+  "hideCompleted": false,
+  "launchAtLogin": false,
+  "hideOnEscape": false,
+  "window": { "width": 380, "height": 680 }
+}

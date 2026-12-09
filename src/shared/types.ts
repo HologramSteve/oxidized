@@ -1,4 +1,5 @@
-// Shared between the Electron main process and the renderer.
+// Shared between the view and the desktop backend (src-tauri mirrors the
+// settings shape in settings.rs; tests/fixtures/default-settings.json pins it).
 // Pure data + types only (no imports), so this file is safe in both contexts.
 // Validation lives next door: ./settings.ts (settings) and ./state.ts (notes);
 // the desktop IPC contract lives in ./ipc.ts.
@@ -41,7 +42,7 @@ export type SnapPosition =
   | "bottom-left"
   | "bottom-right";
 
-/** Which display the snap shortcut targets. A number is Electron's Display.id. */
+/** Which display the snap shortcut targets. A number is a display id from listDisplays(). */
 export type SnapDisplay = "primary" | "current" | number;
 
 /** Panel frame in logical px. x/y are absent until the window has been placed. */
@@ -77,14 +78,16 @@ export interface OxideSettings {
   autoCompleteOnCopy: boolean;
   // pop the window back out of the pill when a capture lands
   expandOnCapture: boolean;
-  // last panel position (logical px), restored on launch. Owned by the main
-  // process — the renderer never writes it. Width/height in this blob are
+  // last panel position (logical px), restored on launch. Owned by the
+  // desktop backend — the view never writes it. Width/height in this blob are
   // ignored at startup: the window always opens at DEFAULT_WINDOW.
   window?: WindowFrame;
   // hide completed notes in the main list
   hideCompleted: boolean;
   // start Oxide when the user signs in (desktop, packaged builds)
   launchAtLogin: boolean;
+  // Esc with nothing left to dismiss hides the panel (desktop)
+  hideOnEscape: boolean;
 }
 
 /** Design-baseline panel size (logical px). Applied on every launch. */
@@ -114,5 +117,6 @@ export const DEFAULT_SETTINGS: OxideSettings = {
   expandOnCapture: false,
   hideCompleted: false,
   launchAtLogin: false,
+  hideOnEscape: false,
   window: { ...DEFAULT_WINDOW },
 };

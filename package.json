@@ -9,22 +9,27 @@
     "type": "git",
     "url": "https://github.com/HologramSteve/oxidized.git"
   },
-  "main": "dist-electron/main.js",
   "devDependencies": {
-    "@types/bun": "latest",
-    "electron": "^44.0.0",
-    "electron-builder": "^26.15.3"
+    "@playwright/test": "1.63.0",
+    "@tauri-apps/cli": "2.13.0",
+    "@types/bun": "latest"
   },
   "peerDependencies": {
     "typescript": "^5.0.0"
   },
   "scripts": {
-    "dev": "bun scripts/dev.ts",
-    "start": "electron .",
-    "build:app": "bun scripts/build-app.ts",
-    "build": "bun run build:app && electron-builder --publish never",
+    "dev": "tauri dev",
     "web": "bun serve.ts",
+    "build:web": "bun scripts/build-web.ts",
+    "build": "tauri build",
     "site": "bun site/serve.ts",
-    "test": "bun test"
+    "test": "bun test",
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "e2e": "playwright test",
+    "e2e:desktop": "bun e2e/desktop/run.ts",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0"
   }
 }

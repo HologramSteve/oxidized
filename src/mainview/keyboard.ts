@@ -5,6 +5,7 @@ import {
   copyNotes,
   deleteNotes,
   duplicateNotes,
+  jumpToSection,
   mergeNotes,
   moveNotesBy,
   navigateTo,
@@ -14,8 +15,11 @@ import {
   toggleImportant,
   undo,
 } from "./actions";
+import { closeCheatSheet, isCheatSheetOpen, toggleCheatSheet } from "./cheatsheet";
 import { isTextField } from "./dom";
 import { closeMenu, isMenuOpen } from "./menu";
+import { isDesktop, platform } from "./platform";
+import { flushState, store } from "./store";
 import { invalidate } from "./render";
 import {
   clearSelection,
@@ -38,12 +42,6 @@ function onKeyDown(e: KeyboardEvent): void {
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
 
-  if (mod && e.key === ",") {
-    e.preventDefault();
-    openSettings();
-    return;
-  }
-
   if (mod && !e.shiftKey && key === "z") {
     if (inField) return; // text fields keep their own undo
     e.preventDefault();
@@ -51,9 +49,16 @@ function onKeyDown(e: KeyboardEvent): void {
     return;
   }
 
-  // Esc dismisses an open menu before it does anything else
+  // Esc dismisses an open menu or the cheat sheet before it does anything else
   if (e.key === "Escape" && isMenuOpen()) {
     closeMenu();
+    return;
+  }
+  if (isCheatSheetOpen()) {
+    if (e.key === "Escape" || e.key === "?") {
+      e.preventDefault();
+      closeCheatSheet();
+    }
     return;
   }
 
@@ -77,7 +82,29 @@ function onKeyDown(e: KeyboardEvent): void {
     return;
   }
 
+  if (e.key === "?") {
+    e.preventDefault();
+    toggleCheatSheet();
+    return;
+  }
+
+  // Ctrl+1…9 jumps to a section (by physical key, so Shift layouts still work)
+  const digit = /^Digit([1-9])$/.exec(e.code);
+  if (mod && !e.altKey && digit) {
+    e.preventDefault();
+    jumpToSection(Number(digit[1]) - 1);
+    return;
+  }
+
   if (e.key === "Escape") {
+    if (ui.selected.size === 0 && ui.focusedId === null) {
+      // nothing left to dismiss: optionally tuck the panel away
+      if (isDesktop && store.settings.hideOnEscape) {
+        void flushState();
+        platform.hide();
+      }
+      return;
+    }
     clearSelection();
     invalidate();
     return;
@@ -141,6 +168,44 @@ function onKeyDown(e: KeyboardEvent): void {
   }
 }
 
+/**
+ * Browser accelerators that make no sense in the desktop panel (reload,
+ * print, find-in-page, view source, …). The webview would otherwise act on
+ * them and e.g. reload the panel mid-edit.
+ */
+function isBrowserAccelerator(e: KeyboardEvent): boolean {
+  const mod = e.ctrlKey || e.metaKey;
+  const key = e.key.toLowerCase();
+  if (e.key === "F5" || e.key === "F3" || e.key === "F7" || e.key === "F12") return true;
+  if (mod && (key === "r" || key === "p" || key === "g" || key === "j" || key === "u" || key === "s")) {
+    return true;
+  }
+  if (mod && e.shiftKey && (key === "i" || key === "c" || key === "j")) return !isTextField(e.target);
+  return false;
+}
+
 export function initKeyboard(): void {
   document.addEventListener("keydown", onKeyDown);
+  // Settings opens from anywhere — even inside the composer or an editor,
+  // whose own key handlers stop propagation
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (!ui.pill && (e.ctrlKey || e.metaKey) && e.key === ",") {
+        e.preventDefault();
+        e.stopPropagation();
+        openSettings();
+      }
+    },
+    true
+  );
+  if (isDesktop) {
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (isBrowserAccelerator(e)) e.preventDefault();
+      },
+      true
+    );
+  }
 }

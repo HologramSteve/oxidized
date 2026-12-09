@@ -13,6 +13,11 @@ export function applyTheme(): void {
   const root = document.documentElement;
   root.dataset.theme = resolved;
   root.style.colorScheme = resolved;
+  // index.html reads this before first paint, so the next launch opens in
+  // the right theme without a flash (the desktop keeps settings elsewhere)
+  try {
+    localStorage.setItem("oxide-theme", theme);
+  } catch {}
 }
 
 export function setTheme(preference: ThemePreference): void {

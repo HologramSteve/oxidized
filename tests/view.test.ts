@@ -7,6 +7,7 @@ import {
   type KeyPress,
 } from "../src/mainview/accelerator";
 import { mdToHtml } from "../src/mainview/markdown";
+import { isNewerVersion, parseVersion } from "../src/mainview/version";
 
 describe("mdToHtml", () => {
   test("escapes HTML before anything else", () => {
@@ -59,7 +60,7 @@ describe("acceleratorFromKeyPress", () => {
     expect(acceleratorFromKeyPress(press("Dead", "Quote", { ctrlKey: true }))).toBeNull();
   });
 
-  test("builds Electron accelerators", () => {
+  test("builds accelerators the global-shortcut parser accepts", () => {
     expect(acceleratorFromKeyPress(press("m", "KeyM", { ctrlKey: true, shiftKey: true }))).toBe(
       "CommandOrControl+Shift+M"
     );
@@ -70,7 +71,7 @@ describe("acceleratorFromKeyPress", () => {
     expect(acceleratorFromKeyPress(press("F5", "F5", { altKey: true }))).toBe("Alt+F5");
   });
 
-  test("uses names Electron understands for special keys", () => {
+  test("uses accelerator names for special keys", () => {
     expect(acceleratorFromKeyPress(press("ArrowUp", "ArrowUp", { ctrlKey: true }))).toBe(
       "CommandOrControl+Up"
     );
@@ -89,4 +90,20 @@ describe("acceleratorFromKeyPress", () => {
 test("displayAccelerator", () => {
   expect(displayAccelerator("CommandOrControl+Shift+Space")).toBe("Ctrl+Shift+Space");
   expect(displayAccelerator("")).toBe("None");
+});
+
+describe("release versions", () => {
+  test("parses X.Y.Z with or without a leading v", () => {
+    expect(parseVersion("v1.2.3")).toEqual([1, 2, 3]);
+    expect(parseVersion("10.0.12")).toEqual([10, 0, 12]);
+    expect(parseVersion("1.2")).toBeNull();
+    expect(parseVersion("v1.2.3-beta")).toBeNull();
+  });
+
+  test("compares numerically, not as text", () => {
+    expect(isNewerVersion("v1.10.0", "1.9.9")).toBe(true);
+    expect(isNewerVersion("v2.0.0", "2.0.0")).toBe(false);
+    expect(isNewerVersion("v1.2.0", "1.10.0")).toBe(false);
+    expect(isNewerVersion("garbage", "1.0.0")).toBe(false);
+  });
 });

@@ -38,7 +38,7 @@ export function seedState(): AppState {
   const welcome = createSection("Welcome");
   welcome.notes = [
     "**This is Oxide** — a floating scratchpad for AI-scattered work. Type below to stage prompts, check them off as you go.",
-    "**Keyboard first:** arrows to navigate, `Space` marks done, `Enter` edits, `Ctrl+C` copies, `Ctrl+Alt+C` copies selection as a numbered list.",
+    "**Keyboard first:** arrows to navigate, `Space` marks done, `Enter` edits, `Ctrl+C` copies, `Ctrl+Alt+C` copies selection as a numbered list. Press `?` for every shortcut.",
     "Right-click a card for *Copy as List*, *Merge Notes*, *Move to…* and more.",
     "On desktop: `Ctrl+Shift+C` captures your clipboard as a note from anywhere, `Ctrl+Shift+Space` toggles this panel.",
   ].map(createNote);
@@ -190,6 +190,14 @@ export function addNote(state: AppState, text: string, sectionId?: string): Note
   const note = createNote(trimmed);
   section.notes.push(note);
   return note;
+}
+
+/** The non-empty lines of a paste, trimmed — for "one note per line". */
+export function splitLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").trim())
+    .filter((line) => line.length > 0);
 }
 
 /**

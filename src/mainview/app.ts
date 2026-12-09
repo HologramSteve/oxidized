@@ -1,7 +1,7 @@
 // Boot: load settings and notes, build the panel, wire up input.
 //
 // Module map —
-//   platform.ts   desktop (window.oxide) vs. browser (localStorage)
+//   platform.ts   desktop (Tauri, via desktop.ts) vs. browser (localStorage)
 //   store.ts      persisted state + settings, saving        ui.ts  transient UI state
 //   notes.ts      pure operations on the notes state        actions.ts  user commands
 //   render.ts     render scheduler                          shell.ts    panel + view switching
@@ -11,7 +11,8 @@ import type { CapturePayload } from "../shared/ipc";
 import { mergeSettings } from "../shared/settings";
 import { parseStateJson } from "../shared/state";
 import type { AppState } from "../shared/types";
-import { addNote, refreshDisplays } from "./actions";
+import { addNote, navigateTo, openSettings, refreshDisplays } from "./actions";
+import { isTextField } from "./dom";
 import { initGrabAnywhere } from "./grab";
 import { initKeyboard } from "./keyboard";
 import { initMenuDismissal } from "./menu";
@@ -67,6 +68,30 @@ function flushOnExit(): void {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) flush();
   });
+  // desktop: the backend asks before quitting and waits for the answer
+  platform.on("hiding", flush);
+  platform.on("flush", () => {
+    void flushState().finally(() => platform.flushDone());
+  });
+}
+
+/** Tray menu entries and other nudges from the desktop backend. */
+function wireDesktopEvents(): void {
+  if (!isDesktop) return;
+  platform.on("openSettings", () => {
+    if (ui.pill) expandFromPill();
+    openSettings();
+  });
+  platform.on("newNote", () => {
+    if (ui.pill) expandFromPill();
+    navigateTo("list");
+    requestAnimationFrame(() => document.getElementById("composer-input")?.focus());
+  });
+  // the webview's own menu (Reload, Inspect, …) has no place in the panel;
+  // text fields keep theirs for copy/paste
+  document.addEventListener("contextmenu", (e) => {
+    if (!isTextField(e.target)) e.preventDefault();
+  });
 }
 
 export async function boot(version: string): Promise<void> {
@@ -79,9 +104,13 @@ export async function boot(version: string): Promise<void> {
   initKeyboard();
   initGrabAnywhere();
   void refreshDisplays();
-  platform.dataLocation().then(
-    (location) => {
-      if (location) env.dataLocation = location;
+  platform.appInfo().then(
+    (info) => {
+      if (!info) return;
+      env.dataLocation = info.dataDir || env.dataLocation;
+      env.os = info.os;
+      env.doubleTap = info.doubleTap;
+      document.body.dataset.os = info.os;
     },
     (err: unknown) => console.error("[oxide] failed to read app info", err)
   );
@@ -94,4 +123,5 @@ export async function boot(version: string): Promise<void> {
   // only now: a capture needs the real notes to land in
   platform.onCapture(onCapture);
   flushOnExit();
+  wireDesktopEvents();
 }

@@ -37,6 +37,12 @@ export function generalRows(): HTMLElement[] {
         "Start Oxide when you sign in to this computer",
         settings.launchAtLogin,
         (v) => update((s) => (s.launchAtLogin = v))
+      ),
+      toggleRow(
+        "Esc hides the panel",
+        "When there's nothing left to close or deselect",
+        settings.hideOnEscape,
+        (v) => update((s) => (s.hideOnEscape = v))
       )
     );
   }

@@ -2,8 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { mergeSettings } from "../src/shared/settings";
 import { isHidden, isReservedTitle, parseAppState, parseStateJson } from "../src/shared/state";
 import { DEFAULT_SETTINGS } from "../src/shared/types";
+import defaultSettingsFixture from "./fixtures/default-settings.json";
 
 describe("mergeSettings", () => {
+  test("defaults match the fixture the Rust backend is pinned to", () => {
+    // src-tauri/src/settings.rs checks the same file — keep both sides in sync
+    expect(DEFAULT_SETTINGS).toEqual(defaultSettingsFixture as typeof DEFAULT_SETTINGS);
+    expect(mergeSettings(defaultSettingsFixture)).toEqual(DEFAULT_SETTINGS);
+  });
+
   test("returns the defaults for junk input", () => {
     for (const junk of [null, undefined, 42, "x", [], { shortcuts: 7 }]) {
       expect(mergeSettings(junk)).toEqual(DEFAULT_SETTINGS);

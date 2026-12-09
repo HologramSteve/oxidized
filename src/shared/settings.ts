@@ -1,4 +1,5 @@
-// Settings validation, shared by the main process and the view.
+// Settings validation for the view. The desktop backend has a Rust twin
+// (src-tauri/src/settings.rs) — change both together.
 //
 // Settings arrive from places we don't control (a hand-edited settings.json,
 // an older build, localStorage), so every field is checked against its type
@@ -98,6 +99,7 @@ export function mergeSettings(raw: unknown): OxideSettings {
     expandOnCapture: bool(src.expandOnCapture, d.expandOnCapture),
     hideCompleted: bool(src.hideCompleted, d.hideCompleted),
     launchAtLogin: bool(src.launchAtLogin, d.launchAtLogin),
+    hideOnEscape: bool(src.hideOnEscape, d.hideOnEscape),
     window: windowFrame(src.window),
   };
 }

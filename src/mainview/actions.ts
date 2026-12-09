@@ -15,7 +15,7 @@ import { clearSelection, deselect, scrollFocusedIntoView, selectOnly, targetIds 
 import { sounds } from "./sounds";
 import { canUndo, clearUndo, persist, popUndo, pushUndo, saveSettings, store } from "./store";
 import { toast } from "./toast";
-import { resetSettingsPagination, ui, type EditSession, type SettingsTab, type View } from "./ui";
+import { resetSettingsPagination, searchQuery, ui, type EditSession, type SettingsTab, type View } from "./ui";
 
 // ---------------------------------------------------------------------------
 // Navigation
@@ -64,6 +64,39 @@ export function addNote(text: string, sectionId: string = store.state.activeSect
   persist();
   invalidate();
   return note;
+}
+
+/** Add each line of a multi-line text as its own note. Returns how many were added. */
+export function addNotesFromLines(text: string): number {
+  let added = 0;
+  for (const line of notes.splitLines(text)) {
+    if (addNote(line)) added++;
+  }
+  if (added > 1) toast(`Added ${added} notes`);
+  return added;
+}
+
+/** Ctrl+1…9: jump to the nth visible section (expanding it) and focus its first note. */
+export function jumpToSection(index: number): void {
+  const section = notes.visibleSections(store.state)[index];
+  if (!section) return;
+  if (section.collapsed) {
+    section.collapsed = false;
+    persist();
+  }
+  const first = section.notes.find((note) =>
+    notes.matchesFilter(note, searchQuery(), store.settings.hideCompleted)
+  );
+  if (first) selectOnly(first.id);
+  else clearSelection();
+  invalidate();
+  afterRender(() => {
+    const el = document.querySelector<HTMLElement>(
+      `.section[data-section-id="${CSS.escape(section.id)}"]`
+    );
+    el?.scrollIntoView({ block: "nearest", behavior: allowMotion() ? "smooth" : "auto" });
+  });
+  toast(section.title);
 }
 
 export function toggleDone(ids: string[]): void {
@@ -122,6 +155,12 @@ export function deleteNotes(
         .map((entry) => entry.note.id);
       pushUndo(notes.snapshotPlacements(store.state, live));
       notes.trashNotes(store.state, live);
+      if (live.length > 0) {
+        toast(live.length > 1 ? `${live.length} notes moved to Trash` : "Moved to Trash", {
+          label: "Undo",
+          run: undo,
+        });
+      }
     }
     deselect(pending);
     if (sound) sounds.remove();
@@ -203,7 +242,7 @@ export function archiveNotes(ids: string[]): void {
   sounds.pop();
   persist();
   invalidate();
-  toast("Archived");
+  toast(ids.length > 1 ? `Archived ${ids.length} notes` : "Archived", { label: "Undo", run: undo });
 }
 
 /** Bring notes back from the Archive or the Trash. */

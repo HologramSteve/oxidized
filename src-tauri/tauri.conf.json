@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Oxide",
+  "version": "../package.json",
+  "identifier": "nl.stevenrs.oxide",
+  "build": {
+    "frontendDist": "../dist-renderer",
+    "devUrl": "http://localhost:4820",
+    "beforeDevCommand": "bun serve.ts",
+    "beforeBuildCommand": "bun scripts/build-web.ts"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost https://api.github.com"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "dmg", "app", "appimage", "deb"],
+    "category": "Productivity",
+    "shortDescription": "A floating, keyboard-first scratchpad",
+    "longDescription": "Oxide is a small floating scratchpad for the ideas, snippets and prompts you pick up while working. Everything stays local.",
+    "copyright": "Public domain (Unlicense)",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": [],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "linux": {
+      "deb": {
+        "section": "utils"
+      }
+    }
+  }
+}

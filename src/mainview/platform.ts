@@ -1,10 +1,17 @@
-// Platform adapter: Electron preload API (window.oxide) on desktop,
+// Platform adapter: the Tauri desktop bridge (desktop.ts) in the app,
 // localStorage in the browser. Everything the view needs from "outside"
 // goes through this one interface.
 
-import type { CapturePayload, DisplayInfo, SaveSettingsResult } from "../shared/ipc";
-import type { OxideDesktopApi } from "../shared/ipc";
+import type {
+  AppInfo,
+  CapturePayload,
+  DesktopEvent,
+  DisplayInfo,
+  OxideDesktopApi,
+  SaveSettingsResult,
+} from "../shared/ipc";
 import type { OxideSettings } from "../shared/types";
+import { desktopApi } from "./desktop";
 
 const LS_KEY = "oxide-state-v1";
 const SETTINGS_LS_KEY = "oxide-settings-v1";
@@ -23,10 +30,12 @@ export interface Platform {
   exportNotes(json: string): Promise<boolean>;
   importNotes(): Promise<string | null>;
   listDisplays(): Promise<DisplayInfo[]>;
-  /** Where the data lives, for display in Settings. */
-  dataLocation(): Promise<string>;
+  /** Where the data lives and what the desktop can do; null in the browser. */
+  appInfo(): Promise<AppInfo | null>;
   hide(): void;
   quit(): void;
+  /** Answer to the backend's "flush" event: pending edits are saved. */
+  flushDone(): void;
   openExternal(url: string): void;
   openDataDir(): void;
   // logical CSS px — never multiply by devicePixelRatio
@@ -38,6 +47,7 @@ export interface Platform {
   windowResizeEnd(): void;
   debug(text: string): void;
   onCapture(cb: (payload: CapturePayload) => void): void;
+  on(event: DesktopEvent, cb: () => void): void;
 }
 
 function desktopPlatform(oxide: OxideDesktopApi): Platform {
@@ -52,9 +62,10 @@ function desktopPlatform(oxide: OxideDesktopApi): Platform {
     exportNotes: (json) => oxide.exportNotes(json),
     importNotes: () => oxide.importNotes(),
     listDisplays: () => oxide.listDisplays(),
-    dataLocation: async () => (await oxide.appInfo()).dataDir,
+    appInfo: () => oxide.appInfo(),
     hide: () => oxide.hideWindow(),
     quit: () => oxide.quitApp(),
+    flushDone: () => oxide.flushDone(),
     openExternal: (url) => oxide.openExternal(url),
     openDataDir: () => oxide.openDataDir(),
     pillShrink: (width, height) => oxide.pillShrink(width, height),
@@ -65,6 +76,7 @@ function desktopPlatform(oxide: OxideDesktopApi): Platform {
     windowResizeEnd: () => oxide.windowResizeEnd(),
     debug: (text) => oxide.debug(text),
     onCapture: (cb) => oxide.onCapture(cb),
+    on: (event, cb) => oxide.on(event, cb),
   };
 }
 
@@ -161,11 +173,12 @@ function browserPlatform(): Platform {
     async listDisplays() {
       return [];
     },
-    async dataLocation() {
-      return "localStorage";
+    async appInfo() {
+      return null;
     },
     hide() {},
     quit() {},
+    flushDone() {},
     openExternal(url) {
       window.open(url, "_blank", "noopener");
     },
@@ -180,8 +193,9 @@ function browserPlatform(): Platform {
       console.log("[oxide]", text);
     },
     onCapture() {},
+    on() {},
   };
 }
 
-export const platform: Platform = window.oxide ? desktopPlatform(window.oxide) : browserPlatform();
+export const platform: Platform = desktopApi ? desktopPlatform(desktopApi) : browserPlatform();
 export const isDesktop = platform.isDesktop;

@@ -26,6 +26,7 @@ import {
   toggleSectionCollapsed,
   undo,
 } from "./actions";
+import { toggleCheatSheet } from "./cheatsheet";
 import { showMenu, type MenuItem } from "./menu";
 import * as notes from "./notes";
 import { isDesktop, platform } from "./platform";
@@ -154,6 +155,7 @@ export function showAppMenu(x: number, y: number): void {
     { label: "Undo", kbd: "Ctrl+Z", disabled: !canUndo(), action: () => undo() },
     { sep: true },
     { label: "Archive & Trash…", action: () => openSettings("data") },
+    { label: "Keyboard shortcuts", kbd: "?", action: () => toggleCheatSheet() },
     { label: "Settings…", kbd: "Ctrl+,", action: () => openSettings() },
   ];
   if (isDesktop) {

@@ -3,7 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Oxide</title>
+    <title>Oxide — a scratchpad that stays out of the way</title>
+    <meta
+      name="description"
+      content="Oxide is a tiny floating scratchpad for prompts, snippets and ideas. Capture from anywhere, organize, copy as a list. Local-only, free, public domain."
+    />
+    <meta name="theme-color" content="#050505" />
+    <meta property="og:title" content="Oxide — a scratchpad that stays out of the way" />
+    <meta property="og:description" content="Capture selections, stage prompts, keep moving. Everything lives on your machine." />
+    <meta property="og:image" content="logo-dark.png" />
     <link rel="icon" href="logo-dark.png" />
     <link rel="stylesheet" href="style.css" />
   </head>
@@ -13,109 +21,255 @@
         <img src="logo-dark.png" width="28" height="28" alt="" />
         Oxide
       </a>
-      <span class="quiet">v1.1.1</span>
+      <nav class="nav" aria-label="Sections">
+        <a href="#features">Features</a>
+        <a href="#keys">Shortcuts</a>
+        <a href="#faq">FAQ</a>
+        <a class="nav-gh" href="https://github.com/HologramSteve/oxidized">GitHub</a>
+      </nav>
     </header>
 
-    <section class="hero">
-      <h1>A scratchpad that<br />stays out of the way.</h1>
-      <p class="lede">
-        Capture selections, stage prompts, keep moving.
-        Everything lives on this machine.
-      </p>
-      <p class="actions">
-        <a class="btn btn-primary" href="https://github.com/HologramSteve/oxidized/releases/latest">Download</a>
-        <a class="btn btn-ghost" href="https://github.com/HologramSteve/oxidized">Source code</a>
-      </p>
-    </section>
-
-    <section class="showcase" aria-label="Features">
-      <article class="feature">
-        <div class="shot">
-          <div class="mock">
-            <div class="ui-top">
-              <div class="ui-search">Search</div>
-              <div class="ui-ico">⋯</div>
-            </div>
-            <div class="ui-toast">Captured</div>
-            <div class="ui-sec">Welcome</div>
-            <div class="ui-card new">Selected text lands as a note.</div>
-            <div class="ui-card">You never leave the other window.</div>
-            <div class="ui-composer">Add a note or prompt</div>
-          </div>
-          <img src="shots/1.png" alt="Capture" onerror="this.remove()" />
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <a class="pill-tag" id="release-tag" href="https://github.com/HologramSteve/oxidized/releases/latest">
+            <span class="dot"></span><span id="release-text">Now native — rebuilt in Rust</span>
+          </a>
+          <h1>A scratchpad that<br />stays out of the way.</h1>
+          <p class="lede">
+            Capture selections, stage prompts, keep moving. A tiny floating panel that lives above your
+            work — and everything stays on this machine.
+          </p>
+          <p class="actions">
+            <a class="btn btn-primary" id="download" href="https://github.com/HologramSteve/oxidized/releases/latest">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+              <span id="download-label">Download</span>
+            </a>
+            <a class="btn btn-ghost" href="app/">Try it in your browser</a>
+          </p>
+          <p class="fine" id="platforms">macOS · Windows · Linux &nbsp;·&nbsp; Free &amp; public domain</p>
         </div>
-        <p class="kicker">Capture</p>
-        <h2>Double-tap Shift.</h2>
-        <p>Selected text becomes a note. The other app never loses focus.</p>
-      </article>
 
-      <article class="feature">
-        <div class="shot">
-          <div class="mock">
-            <div class="ui-top">
-              <div class="ui-search">Search</div>
-              <div class="ui-ico">–</div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="glow"></div>
+          <div class="float-panel">
+            <div class="mock">
+              <div class="ui-top">
+                <div class="ui-search">Search</div>
+                <div class="ui-ico">⋯</div>
+                <div class="ui-ico">–</div>
+              </div>
+              <div class="ui-sec"><span>Prompt queue</span><span class="ui-count">3</span></div>
+              <div class="ui-card new"><span class="ui-check"></span>Rewrite the intro in a calmer tone</div>
+              <div class="ui-card imp"><span class="ui-check"></span>Ask for tests around the storage layer</div>
+              <div class="ui-card"><span class="ui-check"></span>Summarize the PR review into 3 bullets</div>
+              <div class="ui-sec"><span>Snippets</span><span class="ui-count">1</span></div>
+              <div class="ui-card done"><span class="ui-check on"></span><s>cargo test --manifest-path src-tauri</s></div>
+              <div class="ui-toast">Captured · <b>Undo</b></div>
+              <div class="ui-composer">Add a note or prompt</div>
             </div>
-            <div class="ui-sec">Prompt queue</div>
-            <div class="ui-card">Always on top of the work.</div>
-            <div class="ui-card">Drag from empty space. Snap home.</div>
-            <div class="ui-card">Pick the monitor. Pick the corner.</div>
-            <div class="ui-composer">Add a note or prompt</div>
           </div>
-          <img src="shots/2.png" alt="Float" onerror="this.remove()" />
+          <div class="float-pill"><span class="grip"></span>oxidized - 3 tasks</div>
+          <div class="keycap k1">Shift</div>
+          <div class="keycap k2">Shift</div>
         </div>
-        <p class="kicker">Float</p>
-        <h2>Always in reach.</h2>
-        <p>Stay on top, drag from empty space, snap to a corner you choose.</p>
-      </article>
+      </section>
 
-      <article class="feature">
-        <div class="shot">
-          <div class="mock">
-            <div class="ui-top">
-              <div class="ui-search">Search</div>
-              <div class="ui-ico">⋯</div>
-            </div>
-            <div class="ui-sec tint">Prompt queue</div>
-            <div class="ui-card tint">Rewrite this in a calmer tone.</div>
-            <div class="ui-sec">Later</div>
-            <div class="ui-card">Drag between sections.</div>
-            <div class="ui-composer">Add a note or prompt</div>
-          </div>
-          <img src="shots/3.png" alt="Organize" onerror="this.remove()" />
-        </div>
-        <p class="kicker">Organize</p>
-        <h2>A queue, not an inbox.</h2>
-        <p>Sections, colors, drag and drop. Stage prompts while something else runs.</p>
-      </article>
+      <section class="strip" aria-label="Highlights">
+        <div><b>~10 MB</b><span>native download</span></div>
+        <div><b>Instant</b><span>starts in a blink</span></div>
+        <div><b>0</b><span>accounts, trackers, clouds</span></div>
+        <div><b>Keyboard</b><span>first, mouse friendly</span></div>
+      </section>
 
-      <article class="feature">
-        <div class="shot">
-          <div class="mock">
-            <div class="ui-top">
-              <div class="ui-search">Search</div>
-              <div class="ui-ico">⋯</div>
+      <section class="showcase" id="features" aria-label="Features">
+        <article class="feature">
+          <div class="shot">
+            <div class="mock">
+              <div class="ui-top">
+                <div class="ui-search">Search</div>
+                <div class="ui-ico">⋯</div>
+              </div>
+              <div class="ui-toast">Captured</div>
+              <div class="ui-sec">Welcome</div>
+              <div class="ui-card new">Selected text lands as a note.</div>
+              <div class="ui-card">You never leave the other window.</div>
+              <div class="ui-composer">Add a note or prompt</div>
             </div>
-            <div class="ui-sec">On this machine</div>
-            <div class="ui-card done"><s>No account. No cloud.</s></div>
-            <div class="ui-card">JSON in local app data.</div>
-            <div class="ui-card">Export and import anytime.</div>
-            <div class="ui-composer">Add a note or prompt</div>
+            <img src="shots/1.png" alt="Capture" onerror="this.remove()" />
           </div>
-          <img src="shots/4.png" alt="Local" onerror="this.remove()" />
+          <p class="kicker">Capture</p>
+          <h2>Double-tap Shift.</h2>
+          <p>Selected text becomes a note. Or grab the clipboard with a hotkey — from any app.</p>
+        </article>
+
+        <article class="feature">
+          <div class="shot">
+            <div class="mock">
+              <div class="ui-top">
+                <div class="ui-search">Search</div>
+                <div class="ui-ico">–</div>
+              </div>
+              <div class="ui-sec">Prompt queue</div>
+              <div class="ui-card">Always on top of the work.</div>
+              <div class="ui-card">Drag from empty space. Snap home.</div>
+              <div class="ui-card">Pick the monitor. Pick the corner.</div>
+              <div class="ui-composer">Add a note or prompt</div>
+            </div>
+            <img src="shots/2.png" alt="Float" onerror="this.remove()" />
+          </div>
+          <p class="kicker">Float</p>
+          <h2>Always in reach.</h2>
+          <p>Stay on top, fling it with momentum, shrink it to a pill, snap it to a corner.</p>
+        </article>
+
+        <article class="feature">
+          <div class="shot">
+            <div class="mock">
+              <div class="ui-top">
+                <div class="ui-search">Search</div>
+                <div class="ui-ico">⋯</div>
+              </div>
+              <div class="ui-sec tint">Prompt queue</div>
+              <div class="ui-card tint">Rewrite this in a calmer tone.</div>
+              <div class="ui-sec">Later</div>
+              <div class="ui-card">Drag between sections.</div>
+              <div class="ui-composer">Add a note or prompt</div>
+            </div>
+            <img src="shots/3.png" alt="Organize" onerror="this.remove()" />
+          </div>
+          <p class="kicker">Organize</p>
+          <h2>A queue, not an inbox.</h2>
+          <p>Sections, colors, drag and drop. Copy a batch as a numbered list and tick it off.</p>
+        </article>
+
+        <article class="feature">
+          <div class="shot">
+            <div class="mock">
+              <div class="ui-top">
+                <div class="ui-search">Search</div>
+                <div class="ui-ico">⋯</div>
+              </div>
+              <div class="ui-sec">On this machine</div>
+              <div class="ui-card done"><s>No account. No cloud.</s></div>
+              <div class="ui-card">JSON in local app data.</div>
+              <div class="ui-card">Export and import anytime.</div>
+              <div class="ui-composer">Add a note or prompt</div>
+            </div>
+            <img src="shots/4.png" alt="Local" onerror="this.remove()" />
+          </div>
+          <p class="kicker">Local</p>
+          <h2>No account. No upload.</h2>
+          <p>Notes are a JSON file on disk, written atomically and backed up on every launch.</p>
+        </article>
+      </section>
+
+      <section class="grid-wrap" aria-labelledby="more-title">
+        <h2 class="section-title" id="more-title">The small things, done right.</h2>
+        <div class="grid">
+          <div class="tile">
+            <span class="tile-ico">↶</span>
+            <h3>Undo, right there</h3>
+            <p>Deleted or archived by accident? Hit <kbd>Undo</kbd> in the toast or <kbd>Ctrl</kbd> <kbd>Z</kbd>.</p>
+          </div>
+          <div class="tile">
+            <span class="tile-ico">?</span>
+            <h3>Every key, one press away</h3>
+            <p>Press <kbd>?</kbd> for a cheat sheet of every shortcut, including your own global ones.</p>
+          </div>
+          <div class="tile">
+            <span class="tile-ico">≡</span>
+            <h3>Paste a list, get a list</h3>
+            <p>Paste lines and press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Enter</kbd> — one note per line, bullets stripped.</p>
+          </div>
+          <div class="tile">
+            <span class="tile-ico">#</span>
+            <h3>Jump between sections</h3>
+            <p><kbd>Ctrl</kbd> <kbd>1</kbd>–<kbd>9</kbd> jumps straight to a section and selects its first note.</p>
+          </div>
+          <div class="tile">
+            <span class="tile-ico">◐</span>
+            <h3>Light, dark, or auto</h3>
+            <p>Follows your system theme with no flash on launch. Sounds are subtle — or off.</p>
+          </div>
+          <div class="tile">
+            <span class="tile-ico">⌁</span>
+            <h3>Tray-first</h3>
+            <p>Lives in the tray: show, hide, capture the clipboard or start a new note from its menu.</p>
+          </div>
         </div>
-        <p class="kicker">Local</p>
-        <h2>No account. No upload.</h2>
-        <p>Notes are a JSON file on disk. Export whenever you want.</p>
-      </article>
-    </section>
+      </section>
+
+      <section class="keys" id="keys" aria-labelledby="keys-title">
+        <div class="keys-copy">
+          <p class="kicker">Keyboard first</p>
+          <h2 class="section-title" id="keys-title">Hands stay on the keys.</h2>
+          <p class="muted">Global shortcuts work from any app and can be remapped in Settings.</p>
+        </div>
+        <dl class="keys-list">
+          <div><dt><kbd>Shift</kbd> <kbd>Shift</kbd></dt><dd>Capture the selection (Windows)</dd></div>
+          <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd></dt><dd>Capture the clipboard</dd></div>
+          <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd></dt><dd>Show or hide the panel</dd></div>
+          <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>M</kbd></dt><dd>Snap to your corner</dd></div>
+          <div><dt><kbd>↑</kbd> <kbd>↓</kbd> <kbd>Space</kbd></dt><dd>Move and tick off notes</dd></div>
+          <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>C</kbd></dt><dd>Copy as a numbered list</dd></div>
+        </dl>
+      </section>
+
+      <section class="faq" id="faq" aria-labelledby="faq-title">
+        <h2 class="section-title" id="faq-title">Questions</h2>
+        <details>
+          <summary>Where are my notes stored?</summary>
+          <p>
+            In a plain JSON file on your computer — <code>%LOCALAPPDATA%\oxidized</code> on Windows,
+            <code>~/.local/share/oxidized</code> elsewhere. Writes are atomic, the previous launch is kept as a
+            backup, and you can export or import from Settings → Data. The browser version keeps notes in
+            your browser's local storage.
+          </p>
+        </details>
+        <details>
+          <summary>Does it send anything anywhere?</summary>
+          <p>
+            No. No accounts, sync, analytics or crash reports. The only network request it can make is
+            the “Check for updates” button in Settings → About, and only when you click it.
+          </p>
+        </details>
+        <details>
+          <summary>What does it run on?</summary>
+          <p>
+            macOS 14+, Windows 10/11 and Ubuntu 22.04+ (AppImage and .deb). It's a native Rust app built
+            with Tauri, using your system's web view, so the download is small and it starts instantly.
+          </p>
+        </details>
+        <details>
+          <summary>I used an older (Electron) version. Are my notes safe?</summary>
+          <p>
+            Yes. The notes and settings files are unchanged and are picked up exactly where they were.
+          </p>
+        </details>
+        <details>
+          <summary>How much does it cost?</summary>
+          <p>Nothing. Oxide is released into the public domain (Unlicense). The source is on GitHub.</p>
+        </details>
+      </section>
+
+      <section class="cta">
+        <h2>Give your prompts a place to wait.</h2>
+        <p class="actions center">
+          <a class="btn btn-primary" id="download-2" href="https://github.com/HologramSteve/oxidized/releases/latest">Download Oxide</a>
+          <a class="btn btn-ghost" href="app/">Try it in your browser</a>
+        </p>
+      </section>
+    </main>
 
     <footer class="foot">
       <div class="foot-inner">
-        <span>Oxide</span>
+        <span>Oxide · built with Rust + Tauri</span>
         <span>Public domain · Unlicense</span>
         <a href="https://github.com/HologramSteve/oxidized">GitHub</a>
       </div>
     </footer>
+
+    <script src="site.js" defer></script>
   </body>
 </html>
