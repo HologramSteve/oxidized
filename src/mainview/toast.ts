@@ -24,6 +24,37 @@ function toastEl(): HTMLElement {
   return el;
 }
 
+const TOAST_GAP = 10;
+
+/** Sit just above the composer (it grows with multi-line input), or near the
+ *  bottom of the panel when the composer is hidden (Settings). In web mode the
+ *  panel doesn't fill the window, so the window bottom is no anchor. */
+function placeToast(el: HTMLElement): void {
+  const composer = document.querySelector(".composer")?.getBoundingClientRect();
+  const panel = document.querySelector(".panel")?.getBoundingClientRect();
+  let bottom: number | null = null;
+  if (composer && composer.height > 0) bottom = window.innerHeight - composer.top + TOAST_GAP;
+  else if (panel && panel.height > 0) bottom = window.innerHeight - panel.bottom + 2 * TOAST_GAP;
+  el.style.bottom = bottom === null ? "" : Math.max(TOAST_GAP, Math.round(bottom)) + "px";
+  if (panel && panel.width > 0) el.style.left = Math.round(panel.left + panel.width / 2) + "px";
+}
+
+// keep a showing toast above the composer when it grows (multi-line draft)
+// or the window is resized
+let follower: ResizeObserver | null = null;
+function followLayout(el: HTMLElement): void {
+  if (typeof ResizeObserver === "undefined") return;
+  follower ??= new ResizeObserver(() => {
+    if (el.classList.contains("show")) placeToast(el);
+  });
+  // re-attach every time: the composer is rebuilt when the list view mounts
+  follower.disconnect();
+  for (const sel of [".composer", ".panel"]) {
+    const target = document.querySelector(sel);
+    if (target) follower.observe(target);
+  }
+}
+
 export function hideToast(): void {
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = null;
@@ -44,6 +75,8 @@ export function toast(message: string, action?: ToastAction): void {
     });
     shown.appendChild(btn);
   }
+  placeToast(shown);
+  followLayout(shown);
   // restart animation
   shown.classList.remove("show");
   void shown.offsetWidth;

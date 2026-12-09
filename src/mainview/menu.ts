@@ -73,9 +73,10 @@ export function showMenu(x: number, y: number, items: MenuItem[]): void {
     }
   }
   document.body.appendChild(menu);
-  const rect = menu.getBoundingClientRect();
-  const maxLeft = window.innerWidth - rect.width - EDGE_MARGIN;
-  const maxTop = window.innerHeight - rect.height - EDGE_MARGIN;
+  // offset* sizes, not getBoundingClientRect(): the open animation starts the
+  // menu at scale(0.95), which would make a tall menu overflow the window
+  const maxLeft = window.innerWidth - menu.offsetWidth - EDGE_MARGIN;
+  const maxTop = window.innerHeight - menu.offsetHeight - EDGE_MARGIN;
   menu.style.left = Math.max(EDGE_MARGIN, Math.min(x, maxLeft)) + "px";
   menu.style.top = Math.max(EDGE_MARGIN, Math.min(y, maxTop)) + "px";
   openMenu = menu;

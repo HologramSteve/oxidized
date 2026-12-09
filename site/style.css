@@ -728,7 +728,9 @@ a.btn-ghost:hover {
 /* ---------------------------------------------------------------- CTA */
 
 .cta {
-  max-width: var(--max);
+  /* line up with the content column and keep a gutter on narrower screens */
+  width: calc(100% - 2 * var(--gutter));
+  max-width: calc(var(--max) - 2 * var(--gutter));
   margin: 0 auto 120px;
   padding: 72px var(--gutter);
   text-align: center;
@@ -868,7 +870,7 @@ a.btn-ghost:hover {
   }
 
   .cta {
-    margin: 0 var(--gutter) 80px;
+    margin: 0 auto 80px;
     padding: 48px 20px;
   }
 

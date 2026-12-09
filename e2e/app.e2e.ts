@@ -302,3 +302,57 @@ test("an unreadable saved state is kept aside and the app still starts", async (
   const stashed = await page.evaluate(() => localStorage.getItem("oxide-state-v1.unreadable"));
   expect(stashed).toBe("{ definitely not json");
 });
+
+test.describe("in a desktop-sized window", () => {
+  test.use({ viewport: { width: 380, height: 680 } });
+
+  test("a tall context menu stays inside the window", async ({ page }) => {
+    // the section menu (colors, move, delete…) is the tallest one
+    await section(page, "Prompt queue").locator(".section-title").click({ button: "right" });
+    const menu = page.locator(".ctxmenu");
+    await expect(menu).toBeVisible();
+    await page.waitForTimeout(250); // let the open animation finish
+    const box = (await menu.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(680);
+    expect(box.x + box.width).toBeLessThanOrEqual(380);
+    await expect(page.locator(".ctxmenu-item", { hasText: "Delete section and notes" })).toBeInViewport();
+  });
+
+  test("toasts sit above the composer, even when it grows", async ({ page }) => {
+    await addNote(page, "Toast anchor note");
+    // leave a multi-line draft in the composer so it is taller than usual
+    const input = composer(page);
+    await input.type("draft line one");
+    await input.press("Shift+Enter");
+    await input.type("draft line two");
+    await card(page, "Toast anchor note").click();
+    await page.keyboard.press("Delete");
+    const toast = page.locator(".toast.show");
+    await expect(toast).toContainText("Moved to Trash");
+    await page.waitForTimeout(250); // let the slide-in finish
+    const t = (await toast.boundingBox())!;
+    const c = (await page.locator(".composer").boundingBox())!;
+    expect(c.height).toBeGreaterThan(50);
+    expect(t.y + t.height).toBeLessThanOrEqual(c.y);
+  });
+
+  test("a showing toast moves up when the composer grows", async ({ page }) => {
+    await addNote(page, "Grow test note");
+    await card(page, "Grow test note").click();
+    await page.keyboard.press("Delete");
+    const toast = page.locator(".toast.show");
+    await expect(toast).toContainText("Moved to Trash");
+    const input = composer(page);
+    await input.click();
+    for (const line of ["one", "two", "three"]) {
+      await input.type(line);
+      await input.press("Shift+Enter");
+    }
+    await page.waitForTimeout(250);
+    const t = (await toast.boundingBox())!;
+    const c = (await page.locator(".composer").boundingBox())!;
+    expect(c.height).toBeGreaterThan(60);
+    expect(t.y + t.height).toBeLessThanOrEqual(c.y);
+  });
+});

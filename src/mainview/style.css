@@ -776,6 +776,12 @@ body.web-mode #app {
   z-index: 1100;
 }
 
+/* on the dark panel the default near-black pill disappears: lift it */
+:root[data-theme="dark"] .toast {
+  background: rgba(68, 68, 74, 0.96);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
 .toast.show {
   opacity: 1;
   transform: translateX(-50%) translateY(0) scale(1);
